@@ -10,9 +10,10 @@ const C = window.C, $ = C.$;
 /* KaTeX typesets the formulas. The copy in vendor/katex is used when it is there, so the course works without a network.
    A hosted copy of the course that leaves the folder out gets the same version from a CDN instead. */
 const KATEX_LOCAL = 'vendor/katex/', KATEX_CDN = 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/';
+const within = (promise, ms) => Promise.race([promise, new Promise(done => setTimeout(done, ms))]);      // a request that hangs must not keep the unit from showing
 async function loadKatex() {
-  await Promise.allSettled([C.loadScript(KATEX_LOCAL + 'katex.min.js'), C.loadCSS(KATEX_LOCAL + 'katex.css')]);
-  if (!window.katex) await Promise.allSettled([C.loadScript(KATEX_CDN + 'katex.min.js'), C.loadCSS(KATEX_CDN + 'katex.min.css')]);
+  await within(Promise.allSettled([C.loadScript(KATEX_LOCAL + 'katex.min.js'), C.loadCSS(KATEX_LOCAL + 'katex.css')]), 12000);
+  if (!window.katex) await within(Promise.allSettled([C.loadScript(KATEX_CDN + 'katex.min.js'), C.loadCSS(KATEX_CDN + 'katex.min.css')]), 10000);
   if (!window.katex) console.warn('KaTeX could not be loaded: formulas are shown in their raw form.');
 }
 let ready;
