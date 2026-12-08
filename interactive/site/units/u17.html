@@ -1,16 +1,75 @@
-<p class="lede">Many data sets have more columns than independent directions of variation. Dimensionality reduction replaces the columns with a few new coordinates that keep most of what matters: for plotting, for compression, and as input to other models. PCA does this with straight axes and exact arithmetic. t-SNE and UMAP bend the space to keep neighbours together, and their pictures need careful reading.</p>
+<p class="lede">Many datasets have more columns than they have independent things to say. Dimensionality reduction replaces the columns with a few new coordinates that keep most of what matters: for drawing the data, for compressing them, and as input to other models. PCA does this with straight axes and exact arithmetic. t-SNE and UMAP bend the space to keep neighbours together, and their pictures need careful reading.</p>
 <ul class="goals">
  <li>Compute principal components and read scores, loadings and explained variance</li>
  <li>Choose the number of components for a purpose</li>
  <li>Read t-SNE and UMAP maps without over-interpreting them</li>
 </ul>
 
+<section class="start">
+ <h3>The idea in everyday terms</h3>
+ <p>Measure a thousand people: height, arm length, leg length, shoe size, shoulder width. The five columns rise and fall together, because tall people are larger in most respects. One new number, call it “overall size”, captures most of what the five columns say. A second number, something like “sturdy against slender”, captures most of the rest. Two numbers in place of five, with little lost. Finding such summary numbers automatically is what principal component analysis does.</p>
+ <p>A photograph is another way to see it. A bicycle photographed from the side is instantly recognisable; photographed from the front it is a thin line. Both are flat pictures of the same object, but one angle preserves far more. PCA looks for the best angle from which to photograph the data.</p>
+ <p>The second half of the unit is about maps. A flat map of the world keeps neighbours together: France is next to Spain. But it cannot keep distances and sizes true; Greenland looks as large as Africa. The modern methods for drawing high-dimensional data on a screen have exactly this character, and their pictures must be read like a world map. The data are 1,797 small images of handwritten digits, 8 by 8 pixels each, and the tumour measurements of unit 5.</p>
+ <div class="kw" data-terms="dimension|dimensionality reduction|principal component|explained variance|loading|projection|t-SNE|orthogonal"></div>
+</section>
+
 <h3>Principal component analysis</h3>
-<p>PCA looks for the direction along which the centred data vary most. That direction is the first principal component. The second is the direction of largest remaining variance at a right angle to the first, and so on. Each component is a list of weights, one per original feature: its <b>loadings</b>. Projecting a row onto the components gives its <b>scores</b>, the coordinates of the row in the new system.</p>
-<pre class="f">X − mean = U S Vᵀ                    the rows of Vᵀ are the components: unit length, mutually orthogonal
-scores  Z = (X − mean) V<sub>k</sub>              reconstruction  X̂ = mean + Z V<sub>k</sub>ᵀ
-share of variance of component j = s<sub>j</sub>² / Σ s²</pre>
-<p>Keeping the first k components gives the best approximation of the data that k linear coordinates allow: no other choice rebuilds the rows with a smaller squared error.</p>
+<p class="plain">Imagine the data as a cloud of points and lay a ruler through its centre. Turn the ruler until the points, read off along it, are spread out as widely as possible. That direction is the first principal component. Now lay a second ruler at a right angle to the first and again turn it to the widest spread that is left. Continue as long as you like. The position of a point along each ruler is its new coordinate.</p>
+<p>PCA looks for the direction along which the centred data vary most. That direction is the first principal component. The second is the direction of largest remaining variance at a right angle to the first, and so on. Each component is a list of weights, one per original feature: its <b>loadings</b>. Reading off a row along the components gives its <b>scores</b>, the coordinates of the row in the new system.</p>
+
+<div class="fx">
+ <h4>The score: where a row lies along a component</h4>
+ <div class="eq">\T{z}{z_{ik}} = \T{sum}{\sum_{j=1}^{p}} \T{v}{v_{jk}} \, \T{c}{(x_{ij} - \bar x_j)}</div>
+ <p class="say"><b>Read it as:</b> “the score of row i on component k is a weighted sum of its centred feature values, with the loadings of component k as the weights”.</p>
+ <dl>
+  <dt data-t="z">z_{ik}</dt><dd><b>The score of row \(i\) on component \(k\):</b> its coordinate along that new axis.</dd>
+  <dt data-t="c">(x_{ij} - \bar x_j)</dt><dd><b>The centred value:</b> the value of feature \(j\) for row \(i\), minus the mean of that feature over all rows. Centring moves the origin to the middle of the cloud.</dd>
+  <dt data-t="v">v_{jk}</dt><dd><b>The loading of feature \(j\) on component \(k\).</b> It says how much this feature counts in the new axis. The loadings of one component, squared and added up, give 1, so a component has a direction and no size of its own.</dd>
+  <dt data-t="sum">\sum_{j=1}^{p}</dt><dd><b>Add up over all \(p\) features.</b></dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Two features with means 10 and 20. The first component has the loadings 0.6 and 0.8 (check: \(0.36 + 0.64 = 1\)), the second −0.8 and 0.6. A row with the values 14 and 22 has the centred values 4 and 2. Its scores are \(0.6 \cdot 4 + 0.8 \cdot 2 = 4.0\) on the first component and \(-0.8 \cdot 4 + 0.6 \cdot 2 = -2.0\) on the second.</p></div>
+</div>
+
+<div class="fx">
+ <h4>Rebuilding a row from a few scores</h4>
+ <div class="eq">\T{xh}{\hat x_i} = \T{mean}{\bar x} + \T{sum}{\sum_{k=1}^{K}} \T{z}{z_{ik}} \, \T{v}{v_k}</div>
+ <p class="say"><b>Read it as:</b> “the rebuilt row is the mean row plus, for each of the first K components, its score times the component”.</p>
+ <dl>
+  <dt data-t="xh">\hat x_i</dt><dd><b>The rebuilt version of row \(i\):</b> an approximation of all its original feature values.</dd>
+  <dt data-t="mean">\bar x</dt><dd><b>The mean row:</b> the average of every feature. For images it is the average image.</dd>
+  <dt data-t="v">v_k</dt><dd><b>Component \(k\) as a whole:</b> the list of its loadings, one per feature. For images a component is itself an image.</dd>
+  <dt data-t="z">z_{ik}</dt><dd><b>The score of row \(i\) on component \(k\):</b> how much of this component to add.</dd>
+  <dt data-t="sum">\sum_{k=1}^{K}</dt><dd><b>Add up over the first \(K\) components.</b> With all components the row is rebuilt exactly. With fewer, what is missing is the part of the row along the left-out components.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> The row from the card above, rebuilt from the first component alone: \((10, 20) + 4.0 \cdot (0.6, 0.8) = (12.4, 23.2)\). The original was \((14, 22)\). The miss is \((1.6, -1.2)\), which has the length 2: exactly the size of the score on the left-out second component. Adding \(-2.0 \cdot (-0.8, 0.6)\) restores the row.</p></div>
+</div>
+
+<p>Keeping the first \(K\) components gives the best approximation of the data that \(K\) straight coordinates allow: no other choice rebuilds the rows with a smaller squared error.</p>
+
+<div class="fx">
+ <h4>How much each component carries</h4>
+ <div class="eq">\T{share}{\text{share of variance of component } k} = \frac{\T{var}{\mathrm{Var}(z_k)}}{\T{tot}{\sum_{j} \mathrm{Var}(z_j)}}</div>
+ <p class="say"><b>Read it as:</b> “the variance of the scores on component k, divided by the sum of the variances of the scores on all components”.</p>
+ <dl>
+  <dt data-t="var">\mathrm{Var}(z_k)</dt><dd><b>The variance of the scores on component \(k\):</b> how widely the rows are spread along this axis.</dd>
+  <dt data-t="tot">\sum_{j} \mathrm{Var}(z_j)</dt><dd><b>The same, added up over all components.</b> It equals the total variance of the original centred features: turning the axes moves the spread around and loses none of it.</dd>
+  <dt data-t="share" data-text>share of variance</dt><dd><b>A number between 0 and 1,</b> also called explained variance ratio. The shares of all components add up to 1, and they are sorted from large to small.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Four components whose scores have the variances 9, 4, 2 and 1. Total: 16. Shares: 56%, 25%, 12.5% and 6%. The first two together keep 81%. For the digit images the first two components carry 14.9% and 13.6%; it takes 13 components for 80% of the variance, 21 for 90%, 28 for 95% and 41 for 99%.</p></div>
+</div>
+
+<div class="fx">
+ <h4>How the components are calculated</h4>
+ <div class="eq">\T{X}{X - \bar X} = \T{U}{U}\, \T{S}{S}\, \T{V}{V^{\top}}</div>
+ <p class="say"><b>Read it as:</b> “the centred table of data can be written as the product of three tables”. This factorisation is called the singular value decomposition, and every numerical library provides it.</p>
+ <dl>
+  <dt data-t="X">X - \bar X</dt><dd><b>The centred data:</b> the table with one row per case and one column per feature, after the mean of each column has been subtracted.</dd>
+  <dt data-t="V">V^{\top}</dt><dd><b>The components.</b> Each row of this table is one component, that is one list of loadings. The raised \(\top\) means that rows and columns are swapped; the columns of \(V\) are the rows of \(V^{\top}\). The components have length 1 and stand at right angles to each other.</dd>
+  <dt data-t="S">S</dt><dd><b>The stretch along each component:</b> a table that is zero except on its diagonal. The diagonal values, called singular values, are sorted from large to small. Squared and divided by the number of rows minus one, they are the variances of the scores.</dd>
+  <dt data-t="U">U</dt><dd><b>The scores, scaled to length 1.</b> Multiplying \(U\) by \(S\) gives the table of scores \(Z\).</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> For the 1,347 training images, \(X - \bar X\) has 1,347 rows and 64 columns. \(V^{\top}\) then has 64 rows, the 64 components, each with 64 loadings, one per pixel. Keeping the first 21 rows of \(V^{\top}\) and the matching 21 scores per image stores 90% of the variance in a third of the numbers.</p></div>
+</div>
 
 <section class="lab" data-lab="pca">
  <h4>Rebuild a digit from k numbers</h4>
@@ -19,22 +78,40 @@ share of variance of component j = s<sub>j</sub>² / Σ s²</pre>
 </section>
 
 <h3>What a component means</h3>
+<p class="plain">A component is a recipe: so much of this measurement, so much of that. To understand what a component stands for, look at which measurements have large weights in it, and with which sign. If all weights are positive, the component measures “everything is large”. If some are positive and some negative, it measures a contrast between the two groups of measurements.</p>
 <p>A component is interpreted through its loadings. The breast-cancer data have 30 measurements of cell nuclei in very different units, so they are standardised first. Without that step the first component would hold 98% of the variance and consist almost entirely of the two area measurements, simply because they have the largest numbers.</p>
 <div class="two">
 <figure data-fig="biplot"><figcaption><b>Scores of 569 tumours on the first two components</b> of the standardised data, with the loadings of six features drawn as arrows (lengthened for visibility). PCA never saw the diagnosis. The first component still separates the two groups: used alone as a score it reaches an AUC of 0.97.</figcaption></figure>
 <figure data-fig="load"><figcaption><b>Loadings of the ten “mean” features.</b> All loadings on component 1 are positive: it measures how large and irregular the nuclei are overall. Component 2 contrasts fractal dimension, smoothness and symmetry with radius, perimeter and area: irregular outline against size.</figcaption></figure>
 </div>
-<p>The components explain 44% and 19% of the variance here. They are orthogonal by construction, and each explains less than the one before. Their sign is arbitrary: another library may flip an axis. Every component mixes all features, which makes components harder to explain to others than original features.</p>
+<p>The components explain 44% and 19% of the variance here. They stand at right angles to each other by construction, and each explains less than the one before. Their sign is arbitrary: another library may flip an axis. Every component mixes all features, which makes components harder to explain to others than original features.</p>
 
 <h3>How many components?</h3>
-<p>Three ways to choose k: a target share of variance, often 90 to 95%; the bend in the curve of explained variance; or, when PCA feeds a model, cross-validation. Put PCA into the pipeline and tune k like any other hyperparameter (unit 13).</p>
+<p class="plain">Keep as many components as the purpose needs. For a picture, two. For compression, enough to keep nine tenths of the spread. For a model that uses the components as input, try several numbers and let held-back data decide.</p>
+<p>Three ways to choose the number: a target share of variance, often 90 to 95%; the bend in the curve of explained variance; or, when PCA feeds a model, cross-validation. Put PCA into the pipeline and tune the number of components like any other hyperparameter (unit 13).</p>
 <figure data-fig="knn"><figcaption><b>Accuracy of a 5-nearest-neighbour classifier on the first k components of the digit images</b> (5-fold cross-validation on the training images; PCA refitted in every fold). Fifteen components reach 0.982, against 0.983 on all 64 pixels. Two components reach 0.64.</figcaption></figure>
 <div class="note"><b>PCA is unsupervised.</b> It ranks directions by variance, not by usefulness for a target. A direction of small variance can carry the signal you need. In the tumour data variance and diagnosis happen to coincide. If prediction is the goal, compare with supervised alternatives: regularisation (unit 4), partial least squares, or linear discriminant analysis (unit 8).</div>
 
 <h3>Maps of neighbours: t-SNE and UMAP</h3>
-<p>Two components keep 28% of the variance of the digit images, and the classes overlap. A straight projection cannot do better. t-SNE and UMAP give up straightness. They place the points on a plane so that each point's nearest neighbours in the original space remain its neighbours on the map.</p>
-<p><b>t-SNE</b> turns distances into neighbour probabilities. In the original space it uses a Gaussian whose width is set for each point by the <b>perplexity</b>, roughly the number of neighbours a point attends to. On the map it uses a heavy-tailed t-distribution, which gives distant points room. It then moves the map points until the two sets of probabilities agree as well as possible.</p>
-<p><b>UMAP</b> builds a weighted graph that connects each point to its <code>n_neighbors</code> nearest neighbours, and lays the graph out so that connected points attract each other and unconnected points repel. <code>min_dist</code> sets how tightly points may pack. UMAP is usually faster and can place new points with <code>transform</code>; scikit-learn's t-SNE cannot.</p>
+<p class="plain">Two straight axes cannot show ten kinds of digits apart; the groups overlap. The methods of this section give up straight axes. Their only aim is that points which are close in the original data end up close on the picture. To achieve that they stretch and squeeze the space freely. The result shows who is near whom very well, and says almost nothing reliable about anything else.</p>
+<p>Two components keep 28% of the variance of the digit images, and the classes overlap. A straight projection cannot do better. t-SNE and UMAP place the points on a plane so that each point's nearest neighbours in the original space remain its neighbours on the map.</p>
+<p><b>t-SNE</b> turns distances into neighbour probabilities, first in the original space and then on the map, and moves the map points until the two sets of probabilities agree as well as possible.</p>
+
+<div class="fx">
+ <h4>How t-SNE turns distances into neighbourhoods</h4>
+ <div class="eq">\T{p}{p_{j \mid i}} = \frac{\T{sim}{\exp\bigl(-\T{d}{d_{ij}^{\,2}} / \T{s}{2\sigma_i^{2}}\bigr)}}{\T{norm}{\sum_{k \ne i} \exp\bigl(-d_{ik}^{\,2} / 2\sigma_i^{2}\bigr)}}</div>
+ <p class="say"><b>Read it as:</b> “the attention that point i pays to point j is a bell curve of their distance, divided by the same quantity added up over all other points”.</p>
+ <dl>
+  <dt data-t="p">p_{j \mid i}</dt><dd><b>The share of point \(i\)'s attention that goes to point \(j\).</b> Over all other points the shares add up to 1.</dd>
+  <dt data-t="d">d_{ij}^{\,2}</dt><dd><b>The squared distance between the points \(i\) and \(j\)</b> in the original space.</dd>
+  <dt data-t="s">2\sigma_i^{2}</dt><dd><b>The width of the bell around point \(i\).</b> \(\sigma_i\) is chosen separately for every point so that it attends to roughly the same number of neighbours. That number is the <b>perplexity</b>, the main setting of t-SNE.</dd>
+  <dt data-t="sim">\exp(-\dots)</dt><dd><b>A similarity that fades very fast with distance</b> (the same form as the RBF kernel of unit 9).</dd>
+  <dt data-t="norm">\sum_{k \ne i}</dt><dd><b>Add up over all points \(k\) other than \(i\).</b> The sign \(\ne\) reads “not equal to”.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Point \(i\) has three other points at distances 1, 2 and 4, and \(\sigma_i = 1\). Similarities: \(e^{-0.5} = 0.607\), \(e^{-2} = 0.135\) and \(e^{-8} = 0.0003\). Their sum is 0.742. Shares of attention: 82%, 18% and 0.05%. The far point practically does not exist for point \(i\): whether it is 4 or 40 away makes no difference to the map. This is why distances between far-apart groups on a t-SNE picture carry no meaning.</p></div>
+</div>
+
+<p>On the map t-SNE measures similarity with a curve that falls off more slowly (a t-distribution, the “t” in the name), which gives distant points room and keeps the islands apart. <b>UMAP</b> builds a web (a weighted graph) that connects each point to its <code>n_neighbors</code> nearest neighbours, and lays the web out so that connected points attract each other and unconnected points repel. <code>min_dist</code> sets how tightly points may pack. UMAP is usually faster and can place new points with <code>transform</code>; scikit-learn's t-SNE cannot.</p>
 
 <section class="lab" data-lab="emb">
  <h4>Three kinds of map for 1,797 digits</h4>
@@ -42,6 +119,7 @@ share of variance of component j = s<sub>j</sub>² / Σ s²</pre>
  <p class="try"><b>Try</b> PCA first, then t-SNE and UMAP: the overlapping cloud becomes ten islands. Compare perplexity 30 with “30, other start”: the same islands in different places. Change the perplexity or the number of neighbours and watch islands split, merge and move. Then highlight single digits to see which ones each method scatters.</p>
 </section>
 
+<p>The table below uses a score called trustworthiness. It checks, for every point, whether its nearest neighbours on the map are also among its nearest neighbours in the original data. 1 means that no false neighbours appear on the map.</p>
 <table class="t">
  <tr><th>On a t-SNE or UMAP map</th><th>Can you read it?</th></tr>
  <tr><td>Which points are neighbours</td><td>Yes. This is what the methods optimise: trustworthiness is 0.99 here, against 0.83 for the PCA map.</td></tr>
@@ -55,11 +133,11 @@ share of variance of component j = s<sub>j</sub>² / Σ s²</pre>
 <h3>Related methods</h3>
 <table class="t">
  <tr><th>Method</th><th>Use it when</th></tr>
- <tr><td>Truncated SVD</td><td>The matrix is sparse, such as word counts. No centring, so sparsity is kept.</td></tr>
+ <tr><td>Truncated SVD</td><td>The table is sparse, that is mostly zeros, such as word counts. No centring, so the zeros are kept.</td></tr>
  <tr><td>Non-negative matrix factorisation</td><td>Data are non-negative and parts should add up: topics in documents, spectra, purchase baskets.</td></tr>
- <tr><td>Kernel PCA</td><td>The structure is curved and the data set is of moderate size.</td></tr>
+ <tr><td>Kernel PCA</td><td>The structure is curved and the dataset is of moderate size.</td></tr>
  <tr><td>Linear discriminant analysis</td><td>Labels exist and you want the directions that separate the classes (unit 8).</td></tr>
- <tr><td>Autoencoder</td><td>Data are large or structured, such as images, and a non-linear compression is worth training a network (unit 19).</td></tr>
+ <tr><td>Autoencoder</td><td>Data are large or structured, such as images, and a compression with bends is worth training a network (unit 19).</td></tr>
 </table>
 
 <div data-code="setup"></div>

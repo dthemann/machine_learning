@@ -118,6 +118,55 @@ close(4500 + 0.1 * (400 + 380 + 350), 4613, 0); close(1 - 0.3, 0.7); close(0 - 0
 res = np.array([10, 20, 30, 40]); G, H = -res.sum(), len(res)                      # squared error: slope = -(residual), curvature = 1
 close(-G / (H + 0), 25); close(-G / (H + 1), 20); close(-G / (H + 10), 7.1, 1); assert 13209 + 3303 + 4128 == 20640
 
+# ---------- unit 13: hyperparameter tuning ----------
+close(10 ** -2.5, 0.0032, 4); close((1 - 0.1) / (1 - 0.001), 0.90); assert 3 ** 4 == 81 and 5 ** 6 == 15625
+close(1 - 0.95 ** 10, 0.40); close(1 - 0.95 ** 30, 0.79); close(0.95 ** 60, 0.046, 3); close(1 - 0.95 ** 60, 0.95)
+rounds = list(zip((81, 27, 9, 3), (8, 24, 72, 216))); assert all(n * b == 648 for n, b in rounds) and sum(n * b for n, b in rounds) == 2592 and 81 * 216 == 17496
+close(2592 / 17496, 0.15); close((55.38 - 53.67) / 55.38 * 100, 3, 0)
+
+# ---------- unit 14: imbalance, thresholds and calibration ----------
+ppv = lambda sens, spec, prev: sens * prev / (sens * prev + (1 - spec) * (1 - prev))
+close(100 * ppv(0.95, 0.95, 0.10), 68, 0); close(100 * ppv(0.95, 0.95, 0.001), 1.9, 1); assert round(0.95 * 100) == 95 and round(0.05 * 99900) == 4995 and round(0.05 * 90000) == 4500
+close(999 * 0.05, 50, 0); close(33908 / (2 * 3967), 4.27); close(33908 / (2 * 29941), 0.57); close(29941 / 3967, 7.5, 1); assert 3967 + 29941 == 33908 and 33908 + 11303 == 45211
+close(5 / 100, 0.05); close(5 / (5 + 95), 0.05)
+assert 100 * 289 - 5 * 446 == 26670 and 100 * 1060 - 5 * 4995 == 81025 and 100 * 1322 - 5 * 11303 == 75685; close(1 - 26670 / 81025, 0.67)
+close(0.415 * 11303, 4691, 0); close(1 / (1 + math.exp(-(4 * 0.61 - 3.7))), 0.22); close(4 * 0.61 - 3.7, -1.26)
+
+# ---------- unit 15: interpreting models ----------
+close(44.5 + 67.4, 111.9, 1); close((100 + 150 + 215) / 3, 155, 0); close((220 + 270 + 335) / 3, 275, 0)
+close(-1.570 + 0.913, -0.657, 3); close(1 / (1 + math.exp(0.656)), 0.342, 3); close(1 / (1 + math.exp(1.570)), 0.172, 3)
+A_first, B_first = (130 - 100, 150 - 130), (110 - 100, 150 - 110); phiA, phiB = (A_first[0] + B_first[1]) / 2, (A_first[1] + B_first[0]) / 2
+assert (phiA, phiB) == (35, 15) and 100 + phiA + phiB == 150; close(np.mean(np.abs([0.5, -0.5, 0.5, -0.5])), 0.5); close(np.mean([0.5, -0.5, 0.5, -0.5]), 0)
+
+# ---------- unit 16: clustering ----------
+from sklearn.metrics import adjusted_rand_score, rand_score
+close(rand_score([0, 0, 1, 1], [0, 0, 0, 1]), 0.5); close(adjusted_rand_score([0, 0, 1, 1], [0, 0, 0, 1]), 0)
+pts = np.array([1, 2, 9, 10.0]); close(((pts[:2] - 1.5) ** 2).sum() + ((pts[2:] - 9.5) ** 2).sum(), 1); close(((pts - pts.mean()) ** 2).sum(), 65)
+cen = np.array([1.0, 2.0])                                                   # the two steps of k-means from a bad start
+for _ in range(2):
+    lab = np.abs(pts[:, None] - cen[None]).argmin(1); cen = np.array([pts[lab == c].mean() for c in (0, 1)])
+assert cen.tolist() == [1.5, 9.5] and lab.tolist() == [0, 0, 1, 1]; close((2 + 9 + 10) / 3, 7)
+close((4 - 1) / 4, 0.75); close((2.2 - 2) / 2.2, 0.09); close((2 - 3) / 3, -0.33)                     # silhouette
+close(0.6 * 0.02, 0.012, 3); close(0.4 * 0.09, 0.036, 3); close(0.012 / 0.048, 0.25); close(0.036 / 0.048, 0.75)
+assert 2 * (2 + 3) + 1 == 11 and 3 * (2 + 3) + 2 == 17 and 4 + 4 * 5 // 2 == 14; close(math.log(333), 5.81); close(6 * 5.81, 35, 0)
+
+# ---------- unit 17: dimensionality reduction ----------
+v1, v2, mean17, row = np.array([0.6, 0.8]), np.array([-0.8, 0.6]), np.array([10, 20]), np.array([14, 22])
+close(v1 @ v1, 1); close(v1 @ v2, 0); z1, z2 = v1 @ (row - mean17), v2 @ (row - mean17); close(z1, 4.0); close(z2, -2.0)
+rebuilt = mean17 + z1 * v1; assert np.allclose(rebuilt, [12.4, 23.2]) and np.allclose(row - rebuilt, [1.6, -1.2]); close(np.linalg.norm(row - rebuilt), 2); assert np.allclose(rebuilt + z2 * v2, row)
+var = np.array([9, 4, 2, 1]); close(100 * var[0] / var.sum(), 56, 0); close(100 * var[:2].sum() / var.sum(), 81, 0); close(21 / 64, 0.33)
+sim = np.exp(-np.array([1, 2, 4.0]) ** 2 / 2); close(sim[0], 0.607, 3); close(sim[1], 0.135, 3); close(sim[2], 0.0003, 4); close(sim.sum(), 0.742, 3)
+for got, shown in zip(100 * sim / sim.sum(), (82, 18, 0.05)): close(got, shown, 0 if shown > 1 else 2)
+
+# ---------- unit 18: time-series forecasting ----------
+close(400 * 1.22 * 1.02, 498, 0); week = [4000, 4200, 3900, 4500, 5100, 6000, 5300]; assert sum(week) == 33000; close(sum(week) / 7, 4714, 0)
+close(0.94 * 4224.71, 3970, -1); close(1.10 * 4225, 4648, 0)
+import pathlib, pandas as pd
+air = pd.read_csv(pathlib.Path(__file__).resolve().parents[1] / "notebooks" / "data" / "airline_passengers.csv")["passengers"].values[:120]   # the ten training years
+naive_mae = np.abs(air[12:] - air[:-12]).mean(); close(naive_mae, 28.6, 1); close(29.0 / naive_mae, 1.01); close(71.2 / naive_mae, 2.49)
+fc, act = np.array([100, 120, 90]), np.array([110, 100, 100]); close((fc - act).mean(), 0); close(np.abs(fc - act).mean(), 13.3, 1)
+pin = lambda q, y, f: q * (y - f) if y >= f else (1 - q) * (f - y); close(pin(0.9, 100, 80), 18); close(pin(0.9, 100, 120), 2); close(pin(0.5, 100, 80), 10); assert 1372 - 4 == 1368
+
 # ---------- page "How to read the formulas" ----------
 v = np.array([4, 7, 1, 8, 5]); assert v[:3].sum() == 12 and v.sum() == 25 and v.mean() == 5
 close(np.var([2, 4, 9]), 8.7, 1); assert 2 * 4 * 9 == 72 and 4 * 30 + 0.5 * 100 == 170 and math.hypot(3, 4) == 5

@@ -1,22 +1,62 @@
-<p class="lede">An accurate model that nobody understands is hard to trust, debug or defend. Three tools answer three different questions about a fitted model: which features it relies on, how its prediction changes with one feature, and why it gave this prediction for this row. Each has a failure mode worth knowing before you show its output to anyone.</p>
+<p class="lede">An accurate model that nobody understands is hard to trust, to repair or to defend. Three tools answer three different questions about a trained model: which features it relies on, how its prediction changes with one feature, and why it gave this prediction for this case. Each has a way of going wrong that is worth knowing before you show its output to anyone.</p>
 <ul class="goals">
  <li>Use permutation importance, and know what dependent features do to it</li>
  <li>Read partial-dependence and ICE curves, including where they extrapolate</li>
  <li>Explain a single prediction with SHAP values and check that they add up</li>
 </ul>
 
+<section class="start">
+ <h3>The idea in everyday terms</h3>
+ <p>A bank's model refuses a loan, and three people ask three different questions. The manager asks: what does this model look at in general? The risk officer asks: how does its verdict change as income rises? The applicant asks: why me? This unit has one tool for each question. The first tool scrambles one piece of information and watches how much worse the model gets. The second changes one piece of information step by step and watches the prediction move. The third splits one particular prediction into contributions of the single features, the way a bill is split among the people at a table.</p>
+ <p>One warning comes before all three. These tools explain the model, and the model is not the world. A model may have learned that people who carry a lighter get lung cancer more often. An explanation will then correctly say “the lighter raised the predicted risk”. Taking lighters away would still not prevent a single case. Whether changing something in the world changes the outcome is a question for an experiment.</p>
+ <p>The data are the Californian house prices of unit 12 and the telecom customers of unit 10. Both models are boosted trees.</p>
+ <div class="kw" data-terms="interpretability|feature importance|permutation importance|partial dependence|ICE curve|interaction|SHAP|log-odds"></div>
+</section>
+
 <h3>Explaining the model is not explaining the world</h3>
+<p class="plain">Everything in this unit describes how the trained model turns its inputs into an answer. If the model has picked up a pattern that is only a coincidence of the data, the explanation reports that pattern faithfully. It cannot tell you what would happen if you intervened.</p>
 <p>Every method in this unit describes how a <b>fitted model</b> turns inputs into outputs. If the model has learned a correlation that is not causal, the explanation will faithfully report that correlation. “Customers on month-to-month contracts have a higher predicted churn” is a statement about the model. “Moving a customer to a two-year contract will stop them leaving” is a causal claim that needs an experiment. Keep the two apart, and explain only models that validate well: a precise explanation of a poor model is of no use.</p>
 
 <h3>Which features does the model rely on?</h3>
-<p>Permutation importance (unit 11) shuffles one column of held-out data and records how much the error rises. It assumes that a shuffled column still yields plausible rows. With dependent features that assumption fails.</p>
+<p class="plain">Take the test data and shuffle one column, so that every row gets the value of some other row for this one feature. If the model's error hardly changes, it was not using the feature. If the error jumps, it was. The catch: when two features belong together, such as the two coordinates of a place, shuffling only one of them creates rows that cannot exist.</p>
+<p>Permutation importance (unit 11) shuffles one column of held-out data and records how much the error rises.</p>
+
+<div class="fx">
+ <h4>Permutation importance, for one column or for a group</h4>
+ <div class="eq">\T{imp}{\text{importance}} = \T{after}{\mathrm{RMSE}_{\text{shuffled}}} - \T{before}{\mathrm{RMSE}}</div>
+ <p class="say"><b>Read it as:</b> “the error of the model on test data in which the chosen columns were shuffled, minus its error on the untouched test data”.</p>
+ <dl>
+  <dt data-t="before">\mathrm{RMSE}</dt><dd><b>The error of the model on the test data as they are.</b> Any metric can be used; here it is the root mean squared error of unit 3 in thousand dollars.</dd>
+  <dt data-t="after">\mathrm{RMSE}_{\text{shuffled}}</dt><dd><b>The error after shuffling.</b> The values of the chosen column are reassigned to the rows at random. For a group, the columns of the group are shuffled together, so each row receives all group values from one and the same other row.</dd>
+  <dt data-t="imp" data-text>importance</dt><dd><b>The rise in error.</b> It is averaged over several shuffles.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> The house-price model has a test RMSE of 44.5. With the longitude column shuffled the RMSE rises by 67.4, to 111.9. With latitude shuffled it rises by 58.8. With both shuffled together, as one location, it rises by 40.9, less than for either one alone and less than the 45.1 for median income.</p></div>
+</div>
+
 <figure data-fig="perm"><figcaption><b>Rise in test RMSE (thousand dollars) when columns of the California housing data are shuffled.</b> Shuffled alone, longitude and latitude look like the two most important features. Shuffled together, as one location, they cost 41: less than either alone, and less than median income. Boosted model with a test RMSE of 44.5; mean of ten shuffles.</figcaption></figure>
-<p>The explanation is geographic. Shuffling only the longitude can pair a San Francisco latitude with a Los Angeles longitude, a point near the Nevada border. The reverse pairing lies in the Pacific. The model has never seen such rows and its predictions there are arbitrary, so the error explodes. That measures how badly the model extrapolates, not how much it needs the feature. Shuffling the pair together moves each district to another real location, which is the question you meant to ask. The four size columns behave the same way: together they cost 12, less than total rooms alone. <b>Permute dependent features as a group.</b></p>
+<p>The method assumes that a shuffled column still gives plausible rows. With dependent features that assumption fails, and the explanation here is geographic. Shuffling only the longitude can pair a San Francisco latitude with a Los Angeles longitude, a point near the Nevada border. The reverse pairing lies in the Pacific. The model has never seen such rows and its predictions there are arbitrary, so the error explodes. That measures how badly the model behaves outside its data, not how much it needs the feature. Shuffling the pair together moves each district to another real location, which is the question you meant to ask. The four size columns behave the same way: together they cost 12, less than total rooms alone. <b>Permute dependent features as a group.</b></p>
 
 <h3>How does the prediction change with one feature?</h3>
-<p>A <b>partial-dependence</b> curve answers this on average: set the feature to a value v for every row, predict, and average. Repeating this for a grid of values gives the curve. An <b>ICE</b> curve (individual conditional expectation) does the same for a single row. The partial-dependence curve is the average of all ICE curves.</p>
-<pre class="f">PD<sub>j</sub>(v) = (1/n) Σ<sub>i</sub> f( x<sub>i</sub> with feature j set to v )          ICE<sub>i,j</sub>(v) = f( x<sub>i</sub> with feature j set to v )</pre>
-<p>If all ICE curves have the same shape, the feature acts additively and the average tells the whole story. If they fan out or cross, the effect of the feature depends on other features: an interaction that the average hides.</p>
+<p class="plain">Pick one district and ask the model: what if the income here were 2, then 3, then 4, with everything else unchanged? The answers form a curve for this one district. Do the same for every district and average the curves, and you get the typical effect of income. If the single curves all look alike, the average is a fair summary. If they differ, the effect of the feature depends on something else, and the average hides that.</p>
+<p>The curve for a single row is called an <b>ICE</b> curve, for individual conditional expectation. The average curve is called <b>partial dependence</b>.</p>
+
+<div class="fx">
+ <h4>ICE and partial dependence: vary one feature, keep the rest</h4>
+ <div class="eq">\T{ice}{\mathrm{ICE}_{i}(v)} = \T{f}{f}\bigl(\T{xi}{x_i} \text{ with feature } j \text{ set to } \T{v}{v}\bigr)</div>
+ <div class="eq">\T{pd}{\mathrm{PD}(v)} = \T{avg}{\frac{1}{n} \sum_{i=1}^{n}} \T{ice}{\mathrm{ICE}_{i}(v)}</div>
+ <p class="say"><b>Read them as:</b> “the ICE curve of row i at the value v is the model's prediction for row i after its feature j has been replaced by v” and “the partial dependence at v is the average of all ICE curves at v”.</p>
+ <dl>
+  <dt data-t="f">f(\;)</dt><dd><b>The fitted model:</b> what it predicts for the row in the brackets.</dd>
+  <dt data-t="xi">x_i</dt><dd><b>The features of row \(i\)</b> as they are in the data.</dd>
+  <dt data-t="v">v</dt><dd><b>The value that feature \(j\) is set to.</b> It runs over a grid of values, which gives a curve.</dd>
+  <dt data-t="ice">\mathrm{ICE}_{i}(v)</dt><dd><b>The curve of one row:</b> how the prediction for this particular case would change with the feature.</dd>
+  <dt data-t="avg">\frac{1}{n} \sum_{i=1}^{n}</dt><dd><b>The average over all \(n\) rows.</b></dd>
+  <dt data-t="pd">\mathrm{PD}(v)</dt><dd><b>The partial dependence:</b> the average prediction if every row had the value \(v\) for this feature.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Three districts are predicted at 100, 150 and 215 thousand dollars when their median income is set to 2, and at 220, 270 and 335 when it is set to 6. Partial dependence: \((100 + 150 + 215)/3 = 155\) at 2 and \((220 + 270 + 335)/3 = 275\) at 6. Each district gains 120, so the three curves run parallel and the average tells the whole story. These three are made up. For the real model the code below gives averages of 155 at an income of 2 and 275 at 6, with single curves between 44 and 422 at an income of 2.</p></div>
+</div>
+
+<p>If all ICE curves have the same shape, the feature simply adds its effect, whatever the other features are. If the curves fan out or cross, the effect of the feature depends on other features. This is called an interaction, and the average hides it.</p>
 
 <section class="lab" data-lab="pdp">
  <h4>One feature at a time, forty districts</h4>
@@ -25,19 +65,59 @@
 </section>
 
 <figure data-fig="geo"><figcaption><b>Partial dependence on longitude and latitude together: the model has learned a map of California.</b> Each cell is the average prediction when 300 test districts are moved to that location. Cells without any real district are left empty. A partial-dependence plot that filled them would be showing predictions for the Pacific Ocean and for Nevada.</figcaption></figure>
-<p>The empty cells are the caveat of every partial-dependence plot. Setting one feature to a value while keeping the others creates rows that may be far from any data, and the curve there is extrapolation. The decile ticks tell you where one feature has data. They cannot tell you whether the combination with the other features exists: every latitude has districts, but not at every longitude. For strongly dependent features, plot them together as above, or use accumulated local effects (ALE) plots, which average only over rows that are actually near each value.</p>
+<p>The empty cells are the caveat of every partial-dependence plot. Setting one feature to a value while keeping the others creates rows that may be far from any data, and the curve there is a guess of the model outside its experience. The ticks on the axis tell you where one feature has data. They cannot tell you whether the combination with the other features exists: every latitude has districts, but not at every longitude. For strongly dependent features, plot them together as above, or use accumulated local effects (ALE) plots, which average only over rows that are actually near each value.</p>
 <div class="note"><b>Check the fast method once per model.</b> For tree ensembles scikit-learn computes average curves with a fast traversal of the trees (<code>method="recursion"</code>) unless you also ask for ICE curves. The traversal leaves out the model's base value, so its curve is shifted by a constant. It can also fail without an error. In scikit-learn 1.9.1 it returns a flat line at 22 for the income curve of this model, where the definition gives a rise from 152 to 328. The model moves its categorical column to the front internally, and the traversal then reads a neighbouring column. <code>kind="both"</code> and <code>method="brute"</code> apply the definition directly. The fourth code cell below shows the comparison.</div>
 
 <h3>Why this prediction? SHAP values</h3>
-<p>For one row, SHAP distributes the difference between its prediction and the average prediction among the features. The distribution follows the Shapley value from game theory: a feature's share is its average contribution over all orders in which the features could be revealed to the model.</p>
-<pre class="f">f(x) = base value + φ<sub>1</sub> + φ<sub>2</sub> + … + φ<sub>p</sub>          base value = average model output on the training data</pre>
-<p>The shares always add up exactly, which is what makes them usable as an explanation. For tree ensembles the <code>TreeExplainer</code> computes them exactly and fast. Two details matter in practice. The values are in the unit of the model's raw output, which for a classifier is log-odds, not probability. And among dependent features the credit is shared according to how the model happened to use them.</p>
+<p class="plain">Start from what the model predicts for an average case. Then explain the difference between that and the prediction for this one customer: the contract type pushed the risk up by this much, the low monthly charge pulled it down by that much, and so on. The single amounts add up exactly to the difference. That is all a SHAP explanation is: one prediction, split fairly among the features.</p>
+<p>For one row, SHAP distributes the difference between its prediction and the average prediction among the features.</p>
+
+<div class="fx">
+ <h4>A prediction as a base value plus one contribution per feature</h4>
+ <div class="eq">\T{f}{f(x)} = \T{base}{\text{base value}} + \T{phi}{\varphi_1} + \T{phi}{\varphi_2} + \dots + \T{phi}{\varphi_p}</div>
+ <p class="say"><b>Read it as:</b> “the model's output for this row equals the base value plus the contributions of feature 1, feature 2 and so on up to feature p”.</p>
+ <dl>
+  <dt data-t="f">f(x)</dt><dd><b>The model's output for the row \(x\).</b> For a classifier this is the log-odds of unit 5, not the probability.</dd>
+  <dt data-t="base" data-text>base value</dt><dd><b>The average output of the model over the training data:</b> what it would say knowing nothing about the case.</dd>
+  <dt data-t="phi">\varphi_1, \dots, \varphi_p</dt><dd><b>The SHAP values,</b> written with the Greek letter phi: one number per feature. A positive value means this feature pushed the output of this row up, a negative one that it pulled it down. They are different for every row.</dd>
+  <dt>p</dt><dd><b>The number of features.</b></dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> For the first test customer of the code below, the base value is −1.570 and the SHAP values add up to +0.913, so the output is −0.656 in log-odds. The S-curve turns that into a churn probability of 0.342, against 0.172 for the base value. The largest contributions: contract type +0.71, monthly charges −0.34, online security +0.26, tenure +0.24. The printed sum differs from −1.570 + 0.913 in the last digit because of rounding.</p></div>
+</div>
+
+<div class="fx">
+ <h4>Where the contributions come from: the Shapley value</h4>
+ <div class="eq">\T{phi}{\varphi_j} = \T{avg}{\frac{1}{p!} \sum_{\text{orders}}} \Bigl[ \T{with}{f(\text{features before } j,\ \text{and } j)} - \T{without}{f(\text{features before } j)} \Bigr]</div>
+ <p class="say"><b>Read it as:</b> “imagine the features being revealed to the model one after another. Note by how much the prediction moves at the moment feature j is revealed. Average this over every possible order of revealing.”</p>
+ <dl>
+  <dt data-t="phi">\varphi_j</dt><dd><b>The contribution of feature \(j\)</b> to the prediction for one row.</dd>
+  <dt data-t="without">f(\text{features before } j)</dt><dd><b>The prediction when only the features revealed so far are known.</b> Features that are not yet revealed are averaged out over the data.</dd>
+  <dt data-t="with">f(\text{features before } j,\ \text{and } j)</dt><dd><b>The prediction once feature \(j\) is known as well.</b> The difference in the bracket is what feature \(j\) adds in this particular order.</dd>
+  <dt data-t="avg">\frac{1}{p!} \sum_{\text{orders}}</dt><dd><b>The average over all orders.</b> \(p!\), spoken “p factorial”, is the number of ways to put \(p\) features in order: \(p \cdot (p-1) \cdots 2 \cdot 1\). Averaging over all of them makes the result independent of any particular order, which is what makes the split fair.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Two features, A and B. Knowing nothing, the model predicts 100. Knowing only A: 130. Knowing only B: 110. Knowing both: 150. Order “A, then B”: A adds 30, B adds 20. Order “B, then A”: B adds 10, A adds 40. Averages: \(\varphi_A = (30 + 40)/2 = 35\) and \(\varphi_B = (20 + 10)/2 = 15\). Check: \(100 + 35 + 15 = 150\). With twenty features there are more orders than could ever be tried; for tree models the <code>TreeExplainer</code> obtains the exact result by a shortcut. The numbers are made up.</p></div>
+</div>
+
+<p>The contributions always add up exactly, which is what makes them usable as an explanation. Two details matter in practice. The values are in the unit of the model's raw output, which for a classifier is log-odds, not probability. And among dependent features the credit is shared according to how the model happened to use them.</p>
 
 <section class="lab" data-lab="shap">
  <h4>Forty customers, each with its own reasons</h4>
  <p class="sub">A boosted churn model and its SHAP values for 40 test customers, ordered from lowest to highest predicted risk. Bars pushing right raise the log-odds of churn, bars pushing left lower them; they start at the base value and end at this customer's prediction. Data: telco churn; LightGBM model with a test AUC of 0.844; SHAP values computed with the shap library.</p>
  <p class="try"><b>Try</b> the low-risk end, then the high-risk end. A two-year contract, a tenure of five years or more and a low monthly charge explain the safest customers. A month-to-month contract and a tenure of one to six months explain the riskiest. Then compare customers 20 and 21. Their probabilities are 17% and 19%, for different reasons: one has a one-year contract and a high monthly charge, the other a month-to-month contract offset by 43 months of tenure.</p>
 </section>
+
+<div class="fx">
+ <h4>From single explanations to an overall ranking</h4>
+ <div class="eq">\T{imp}{\text{importance}_j} = \T{avg}{\frac{1}{n} \sum_{i=1}^{n}} \T{abs}{\bigl|} \T{phi}{\varphi_{ij}} \T{abs}{\bigr|}</div>
+ <p class="say"><b>Read it as:</b> “the overall importance of feature j is the average size of its SHAP values over all rows, ignoring their sign”.</p>
+ <dl>
+  <dt data-t="phi">\varphi_{ij}</dt><dd><b>The SHAP value of feature \(j\) for row \(i\).</b> Two labels: which row, which feature.</dd>
+  <dt data-t="abs">|\;\;|</dt><dd><b>The absolute value.</b> A feature that pushes some customers up and others down by the same amount would average to zero with signs; without signs it shows as important.</dd>
+  <dt data-t="avg">\frac{1}{n} \sum_{i=1}^{n}</dt><dd><b>The average over all \(n\) rows.</b></dd>
+  <dt data-t="imp">\text{importance}_j</dt><dd><b>One number per feature,</b> in log-odds units.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Over the 1,761 test customers the averages are: contract type 0.811, tenure 0.362, monthly charges 0.305, online security 0.269. A feature with SHAP values of +0.5, −0.5, +0.5 and −0.5 for four customers gets \((0.5 + 0.5 + 0.5 + 0.5)/4 = 0.5\), although its plain average is 0.</p></div>
+</div>
 
 <div class="two">
 <figure data-fig="shapglobal"><figcaption><b>Global view: mean absolute SHAP value per feature</b> over the 1,761 test customers. Contract type dominates.</figcaption></figure>
@@ -50,7 +130,7 @@
  <tr><td>Which features does the model need?</td><td>Permutation importance on held-out data</td><td>Dependent features: permute them as a group.</td></tr>
  <tr><td>What is the shape of a feature's effect?</td><td>Partial dependence with ICE curves; ALE</td><td>Regions without data; averages that hide interactions.</td></tr>
  <tr><td>Why this prediction?</td><td>SHAP values</td><td>Units are log-odds for classifiers; credit among dependent features is shared arbitrarily.</td></tr>
- <tr><td>What would have to change for a different outcome?</td><td>Counterfactual search</td><td>Suggested changes must be feasible and are not causal advice.</td></tr>
+ <tr><td>What would have to change for a different outcome?</td><td>Counterfactual search: looking for the smallest change of the inputs that flips the prediction</td><td>Suggested changes must be feasible and are not causal advice.</td></tr>
  <tr><td>Does the feature cause the outcome?</td><td>None of these: an experiment or a causal design</td><td>Reading any of the above as causal.</td></tr>
 </table>
 

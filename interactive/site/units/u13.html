@@ -1,18 +1,42 @@
-<p class="lede">Tuning is an optimisation problem with an expensive and noisy objective: every evaluation is a cross-validation. The strategies differ in how they spend a fixed budget of evaluations. The last step, an honest score for the tuned model, is the one most often skipped.</p>
+<p class="lede">Every model has settings that training does not choose for you. Finding good values for them is a search in which every single try is expensive and its result a little noisy. The strategies of this unit differ in how they spend a fixed number of tries. The last step, an honest score for the tuned model, is the one most often skipped.</p>
 <ul class="goals">
  <li>Design a search space: which settings, which ranges, which scale</li>
  <li>Choose between grid, random, Bayesian and early-stopping searches for a given budget</li>
  <li>Report the performance of a tuned model without fooling yourself</li>
 </ul>
 
+<section class="start">
+ <h3>The idea in everyday terms</h3>
+ <p>You want to bake the best possible cake and can turn two dials: the temperature of the oven and the baking time. Each try costs a cake and an hour. With nine tries, what do you do? You could test three temperatures with three times each, a tidy grid. You could pick nine random combinations, which tests nine different temperatures where the grid tests three. You could think after every cake about where the next try is most promising. Or you could put twenty-seven small cakes in the oven, look after ten minutes, and only finish the ones that are rising well.</p>
+ <p>These are the four strategies of this unit. In machine learning the dials are the hyperparameters, such as the learning rate of unit 12, and one “cake” is a full cross-validation of a model. There is a trap at the end. The best of eighty cakes was not only well made, it was also lucky: the oven happened to behave that day. Its score flatters it. To know how good your recipe really is, it must be tested once more on data that played no part in the choosing.</p>
+ <p>The data are the Californian house prices of unit 12, and the model being tuned is the gradient boosting of that unit.</p>
+ <div class="kw" data-terms="hyperparameter|tuning|search space|grid search|random search|Bayesian optimisation|successive halving|nested cross-validation"></div>
+</section>
+
 <h3>The search space comes first</h3>
-<p>A good search over a bad space finds a bad model. Four decisions matter more than the choice of algorithm.</p>
+<p class="plain">Before searching, decide where to search: which settings may change, and between which values. A clever search in the wrong place finds nothing. Four rules of thumb save most of the trouble.</p>
+<p>A good search over a bad space finds a bad model. Four decisions matter more than the choice of search method.</p>
 <ul>
- <li><b>Search few settings.</b> Each family has two to five that matter; the “Tune it” tables of units 3 to 12 name them. Leave the rest at their defaults.</li>
- <li><b>Use a logarithmic scale</b> wherever the effect is multiplicative: learning rates, penalties, C, γ, leaf sizes. The step from 0.001 to 0.01 matters as much as the step from 0.1 to 1.</li>
+ <li><b>Search few settings.</b> Each model family has two to five that matter; the “Tune it” tables of units 3 to 12 name them. Leave the rest at their defaults.</li>
+ <li><b>Use a logarithmic scale</b> wherever a setting works by multiplication: learning rates, penalties, C, γ, leaf sizes. The step from 0.001 to 0.01 matters as much as the step from 0.1 to 1.</li>
  <li><b>Make the ranges wide.</b> If the best value sits at the edge of the range, the range was too narrow: widen it and search again.</li>
- <li><b>Do not search what early stopping can set.</b> The number of trees or epochs is found for free by monitoring validation error (units 12 and 19).</li>
+ <li><b>Do not search what early stopping can set.</b> The number of trees or training rounds is found for free by watching the validation error (units 12 and 19).</li>
 </ul>
+
+<div class="fx">
+ <h4>A logarithmic scale: equal steps multiply</h4>
+ <div class="eq">\T{x}{x} = 10^{\,\T{u}{u}}</div>
+ <div class="eq">\T{u}{u} \text{ drawn evenly between } \T{lo}{\log_{10} a} \text{ and } \T{hi}{\log_{10} b}</div>
+ <p class="say"><b>Read it as:</b> “to draw a value between a and b on a logarithmic scale, draw the exponent evenly and raise ten to that power”.</p>
+ <dl>
+  <dt data-t="x">x</dt><dd><b>The value of the setting</b> that is tried, for example a learning rate.</dd>
+  <dt data-t="u">u</dt><dd><b>The exponent.</b> It is drawn so that every value between its two limits is equally likely.</dd>
+  <dt data-t="lo">\log_{10} a</dt><dd><b>The lower limit of the exponent:</b> the base-10 logarithm of the smallest value \(a\). For \(a = 0.001\) it is −3.</dd>
+  <dt data-t="hi">\log_{10} b</dt><dd><b>The upper limit of the exponent.</b> For \(b = 1\) it is 0.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> A learning rate between 0.001 and 1. An exponent of −2.5 gives \(10^{-2.5} = 0.0032\), an exponent of −1 gives 0.1. Drawn this way, a third of the tries land between 0.001 and 0.01, a third between 0.01 and 0.1, and a third between 0.1 and 1. Drawn evenly on the ordinary scale, 90% of the tries would land between 0.1 and 1 and the small values would hardly be tested.</p></div>
+</div>
+
 <div class="scroll"><table class="t">
  <tr><th>Model</th><th>Settings to search</th><th>Scale and typical range</th></tr>
  <tr><td>Ridge, lasso, logistic regression</td><td>penalty strength</td><td>log, 10⁻⁴ to 10⁴</td></tr>
@@ -23,12 +47,36 @@
 </table></div>
 
 <h3>Four ways to spend a budget</h3>
+<p class="plain">Suppose you can afford eighty tries. A grid spends them on every combination of a few fixed values. Random search spends them on eighty random combinations. A Bayesian search uses what it has learned from earlier tries to place the next one. An early-stopping search starts many more than eighty candidates cheaply and abandons the weak ones.</p>
 <ul>
- <li><b>Grid search</b> evaluates every combination of a few values per setting. The cost grows as k<sup>d</sup> for d settings, and however many trials you run, each setting is only ever tried at k values.</li>
- <li><b>Random search</b> draws every setting independently for every trial. With n trials each setting is tried at n different values. When only one or two of the settings really matter, which is the usual case, that covers them far better than a grid of the same size. Sixty random trials land in the best 5% of the space with probability 1 − 0.95⁶⁰ ≈ 95%.</li>
- <li><b>Bayesian optimisation</b> fits a cheap surrogate model to the trials seen so far and chooses the next trial where the surrogate predicts a good value or is very uncertain. It needs fewer trials and is worth its overhead when one evaluation takes minutes.</li>
+ <li><b>Grid search</b> evaluates every combination of a few values per setting. The cost explodes with the number of settings, and however many tries you run, each setting is only ever tested at a few values.</li>
+ <li><b>Random search</b> draws every setting independently for every try. With \(n\) tries each setting is tested at \(n\) different values. When only one or two of the settings really matter, which is the usual case, that covers them far better than a grid of the same size.</li>
+ <li><b>Bayesian optimisation</b> fits a cheap surrogate model to the tries seen so far and places the next try where the surrogate predicts a good value or is very unsure. It needs fewer tries and is worth its overhead when one evaluation takes minutes.</li>
  <li><b>Early-stopping searches</b> (successive halving, Hyperband, ASHA) give many candidates a small training budget and continue only the promising ones.</li>
 </ul>
+
+<div class="fx">
+ <h4>What a grid costs</h4>
+ <div class="eq">\text{number of fits} = \T{k}{k}^{\,\T{d}{d}}</div>
+ <p class="say"><b>Read it as:</b> “the number of values per setting, raised to the power of the number of settings”.</p>
+ <dl>
+  <dt data-t="k">k</dt><dd><b>The number of values tried for each setting.</b></dd>
+  <dt data-t="d">d</dt><dd><b>The number of settings.</b> It stands in the exponent, so every additional setting multiplies the cost by \(k\).</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Three values for each of four settings: \(3^4 = 81\) configurations, the grid of the code below. Five values for each of six settings: \(5^6 = 15{,}625\). And each configuration is one full cross-validation.</p></div>
+</div>
+
+<div class="fx">
+ <h4>Why a few dozen random tries are usually enough</h4>
+ <div class="eq">P(\text{at least one try in the best 5\%}) = 1 - \T{miss}{0.95}^{\,\T{n}{n}}</div>
+ <p class="say"><b>Read it as:</b> “one minus the chance that all n tries miss the best twentieth of the search space”.</p>
+ <dl>
+  <dt data-t="miss">0.95</dt><dd><b>The chance that one random try misses the best 5% of the space.</b></dd>
+  <dt data-t="n">n</dt><dd><b>The number of tries.</b> Raising 0.95 to the power \(n\) gives the chance that every one of them misses.</dd>
+  <dt>1 - \dots</dt><dd><b>The opposite:</b> the chance that at least one try lands in the best 5%.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> 10 tries: \(1 - 0.95^{10} = 0.40\). 30 tries: 0.79. 60 tries: \(1 - 0.95^{60} = 1 - 0.046 = 0.95\). Sixty random tries land in the best twentieth of the space with a probability of 95%, however many settings the space has.</p></div>
+</div>
 
 <section class="lab" data-lab="search" data-wide>
  <h4>Three searchers on a real tuning landscape</h4>
@@ -37,7 +85,20 @@
 </section>
 
 <h3>Successive halving: stop the losers early</h3>
+<p class="plain">Models that are trained step by step show early whether they are going anywhere. So start many candidates, let each train only a little, and look. Drop the worst two thirds, let the rest train three times as long, and repeat. The danger is the slow starter: a candidate that looks poor early and would have won in the end is thrown out in the first round.</p>
 <p>Boosted trees and networks are trained step by step, and a hopeless configuration usually looks hopeless early. Successive halving starts many candidates on a small budget, keeps the best third, triples their budget, and repeats. The risk is built into the idea: a candidate that learns slowly but ends best, typically one with a low learning rate, can be eliminated in the first round.</p>
+
+<div class="fx">
+ <h4>What successive halving costs</h4>
+ <div class="eq">\text{total cost} = \T{sum}{\sum_{r}} \T{n}{n_r} \cdot \T{b}{b_r}</div>
+ <p class="say"><b>Read it as:</b> “for every round, multiply the number of candidates still in the race by the budget each one gets, and add up the rounds”.</p>
+ <dl>
+  <dt data-t="sum">\sum_{r}</dt><dd><b>Add up over the rounds</b> \(r\).</dd>
+  <dt data-t="n">n_r</dt><dd><b>The number of candidates in round \(r\).</b> It shrinks to a third from one round to the next.</dd>
+  <dt data-t="b">b_r</dt><dd><b>The budget per candidate in round \(r\),</b> for example a number of trees. It triples from one round to the next. So every round costs the same in total.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> The run of the code below has 81, 27, 9 and 3 candidates in its four rounds, trained with 8, 24, 72 and 216 trees each. Every round costs \(81 \cdot 8 = 27 \cdot 24 = 9 \cdot 72 = 3 \cdot 216 = 648\) trees, together 2,592. Training all 81 candidates with 216 trees would cost \(81 \cdot 216 = 17{,}496\). The search uses 15% of that.</p></div>
+</div>
 
 <section class="lab" data-lab="halving">
  <h4>Twenty-seven candidates, three rounds of elimination</h4>
@@ -46,9 +107,10 @@
 </section>
 
 <h3>An honest number for the tuned model</h3>
+<p class="plain">Let twenty people each toss a coin ten times and crown the one with the most heads. The winner may have eight heads, and nobody would conclude that this person tosses better than the others. Picking the best of many tuning tries is the same: the winner's score is partly skill and partly luck. The more tries, and the noisier each score, the more luck is in it.</p>
 <p>A search returns the configuration with the best validation score. That score is the best of many noisy numbers, so it is too good: choosing the best score also chooses favourable noise. The bias grows with the number of configurations tried and with the noise of each score, so it is worst on small data.</p>
 <figure data-fig="optimism"><figcaption><b>The more configurations you try, the more the winner's score flatters it.</b> Random search with 300 training and 100 validation districts. The true error of every fitted model is measured on 8,000 other districts. With one configuration the validation score is unbiased. After 150 it understates the true error by seven thousand dollars, and the true error of the winner stopped improving after about a dozen trials. Averages over 20 samples; California housing, computed with scikit-learn.</figcaption></figure>
-<p>There are two clean ways out. Keep a test set that the search never sees and score the final model on it once. Or use <b>nested cross-validation</b>: an outer loop splits the data, and the entire search runs inside each outer training part. The outer scores then estimate how the whole procedure, search included, performs on new data. In the code below the search reports 53.7 for its winner, and the outer folds measure 55.4 for the same procedure.</p>
+<p>There are two clean ways out. Keep a test set that the search never sees and score the final model on it once. Or use <b>nested cross-validation</b>: an outer loop splits the data, and the entire search runs inside each outer training part. The outer scores then estimate how the whole procedure, search included, performs on new data. In the code below the search reports 53.7 for its winner, and the outer folds measure 55.4 for the same procedure: the winner's score was about 3% too good.</p>
 
 <h3>Which strategy when</h3>
 <table class="t">
@@ -56,8 +118,8 @@
  <tr><td>One or two settings, cheap model</td><td>Grid</td><td><code>GridSearchCV</code>, <code>RidgeCV</code>, <code>LassoCV</code></td></tr>
  <tr><td>Three or more settings, evaluations take seconds</td><td>Random search, 30 to 100 trials</td><td><code>RandomizedSearchCV</code> with <code>loguniform</code></td></tr>
  <tr><td>Evaluations take minutes, budget of 20 to 200 trials</td><td>Bayesian optimisation</td><td>Optuna (TPE), scikit-optimize, Ax</td></tr>
- <tr><td>Iterative models, large spaces</td><td>Successive halving or Hyperband, often combined with a Bayesian sampler</td><td><code>HalvingRandomSearchCV</code>, Optuna pruners, Ray Tune</td></tr>
- <tr><td>No time to design a space</td><td>An AutoML library as a strong baseline</td><td>AutoGluon, FLAML</td></tr>
+ <tr><td>Models trained step by step, large spaces</td><td>Successive halving or Hyperband, often combined with a Bayesian sampler</td><td><code>HalvingRandomSearchCV</code>, Optuna pruners, Ray Tune</td></tr>
+ <tr><td>No time to design a space</td><td>An AutoML library, which searches models and settings by itself, as a strong baseline</td><td>AutoGluon, FLAML</td></tr>
 </table>
 
 <div data-code="setup"></div>
