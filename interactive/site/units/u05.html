@@ -1,17 +1,77 @@
-<p class="lede">Logistic regression turns a weighted sum into a probability. It is the reference classifier, and its output is the natural place to learn how a probability becomes a decision and how decisions are scored.</p>
+<p class="lede">Logistic regression turns a weighted sum into a probability. It is the standard first model for yes/no questions, and its output is the natural place to learn how a probability becomes a decision and how decisions are scored.</p>
 <ul class="goals">
  <li>Read a logistic model: log-odds, odds ratios and the decision boundary</li>
  <li>Compute precision, recall, specificity and F1 from a confusion matrix at a chosen threshold</li>
  <li>Compare models with ROC and precision–recall curves, independent of any threshold</li>
 </ul>
 
-<h3>From a score to a probability</h3>
-<p>The model computes a linear score z and squeezes it through the logistic function, which maps any number to the interval between 0 and 1.</p>
-<pre class="f">z = b + w·x          p = σ(z) = 1 / (1 + e<sup>−z</sup>)          log( p / (1 − p) ) = z
+<section class="start">
+ <h3>The idea in everyday terms</h3>
+ <p>A weather forecast does not say “rain” or “no rain”. It says “70% chance of rain”, and you decide whether to take an umbrella. A good classifier works the same way. It first states how likely a “yes” is, as a probability between 0 and 1. Turning that probability into an action is a second, separate step.</p>
+ <p>The second step is a matter of costs. Think of a smoke detector. Set too sensitive, it shrieks every time you make toast: a false alarm. Set too dull, it stays silent when the kitchen burns: a miss. No setting avoids both errors, so you choose the setting by which error is worse. For a smoke detector a miss is far worse, so it is built to raise false alarms.</p>
+ <p>The data of this unit are 569 breast tumours. For each one, thirty measurements were taken from a microscope image of its cells, and it is known whether the tumour turned out malignant (212 cases) or benign (357 cases). The model estimates the probability that a tumour is malignant.</p>
+ <div class="kw" data-terms="probability|odds|threshold|confusion matrix|false positive|false negative|precision|recall"></div>
+</section>
 
-log-loss = −(1/n) Σ<sub>i</sub> [ y<sub>i</sub> log p<sub>i</sub> + (1 − y<sub>i</sub>) log(1 − p<sub>i</sub>) ]</pre>
-<p>The model is linear in the <b>log-odds</b>. A coefficient w means that one more unit of the feature multiplies the odds by e<sup>w</sup>, whatever the starting point. The decision boundary p = 0.5 is the set of points where z = 0: a straight line in two dimensions, a hyperplane in general.</p>
-<p>Training minimises the log-loss. It punishes confident mistakes severely: predicting p = 0.4 for a tumour that is malignant costs 0.92, predicting p = 0.01 costs 4.6. The loss is convex, so there is one optimum, found iteratively. scikit-learn's <code>LogisticRegression</code> adds an L2 penalty with C = 1 by default, so the default model is already regularised and expects scaled features.</p>
+<h3>From a score to a probability</h3>
+<p class="plain">The model first does what linear regression does: it adds up the measurements, each multiplied by a weight. The result is a score that can be any number, positive or negative. A probability must lie between 0 and 1, so the score is passed through an S-shaped curve that squeezes it into that range. A very negative score becomes a probability near 0, a very positive one near 1, and a score of zero becomes exactly one half.</p>
+
+<div class="fx">
+ <h4>Step 1: the score, a weighted sum</h4>
+ <div class="eq">\T{z}{z} = \T{b}{b} + \T{w}{w_1}\,\T{x}{x_1} + \T{w}{w_2}\,\T{x}{x_2} + \dots + \T{w}{w_p}\,\T{x}{x_p}</div>
+ <p class="say"><b>Read it as:</b> “the score is the base value plus each feature times its weight”. This is the right-hand side of linear regression from unit 3; only the name of the result has changed.</p>
+ <dl>
+  <dt data-t="z">z</dt><dd><b>The score.</b> It can be any number. Positive speaks for “yes” (malignant), negative for “no” (benign), and the size says how strongly.</dd>
+  <dt data-t="b">b</dt><dd><b>The intercept:</b> the score when all features are zero.</dd>
+  <dt data-t="x">x_1, \dots, x_p</dt><dd><b>The features</b> of one tumour.</dd>
+  <dt data-t="w">w_1, \dots, w_p</dt><dd><b>The weights,</b> one per feature. A positive weight means: the larger this measurement, the more the model leans towards “yes”.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> The one-feature model of the code below uses only the largest radius among a tumour's cell nuclei. It has learned \(b = -14.96\) and \(w = 0.893\). For a radius of 16 the score is \(-14.96 + 0.893 \cdot 16 = -0.672\); for a radius of 20 it is \(2.90\).</p></div>
+</div>
+
+<div class="fx">
+ <h4>Step 2: the S-curve turns the score into a probability</h4>
+ <div class="eq">\T{p}{p} = \T{sig}{\sigma}(\T{z}{z}) = \frac{1}{1 + \T{e}{e}^{-\T{z}{z}}}</div>
+ <p class="say"><b>Read it as:</b> “the probability is one divided by one plus e to the power of minus the score”.</p>
+ <dl>
+  <dt data-t="p">p</dt><dd><b>The predicted probability of “yes”,</b> a number between 0 and 1.</dd>
+  <dt data-t="sig">\sigma(\;)</dt><dd><b>The name of the S-shaped function,</b> the small Greek letter sigma. It is also called the sigmoid or the logistic function. Here sigma has nothing to do with a standard deviation.</dd>
+  <dt data-t="z">z</dt><dd><b>The score</b> from step 1.</dd>
+  <dt data-t="e">e</dt><dd><b>A fixed number, about 2.718.</b> \(e^{-z}\) is \(e\) raised to the power \(-z\). For a large positive score it is nearly 0, so \(p\) is nearly \(1/1 = 1\). For a large negative score it is huge, so \(p\) is nearly 0. For \(z = 0\) it is exactly 1, so \(p = 1/2\).</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Radius 16 gave the score −0.672. Then \(e^{0.672} = 1.96\) and \(p = 1/(1 + 1.96) = 0.34\). Radius 20 gave 2.90: \(e^{-2.90} = 0.055\) and \(p = 1/1.055 = 0.95\). Radius 12 gives a score of −4.24 and \(p = 0.014\). These are the three probabilities printed in the code output.</p></div>
+</div>
+
+<div class="fx">
+ <h4>The same model read backwards: odds and log-odds</h4>
+ <div class="eq">\T{log}{\log} \T{odds}{\frac{p}{1 - p}} = \T{z}{z}</div>
+ <p class="say"><b>Read it as:</b> “the logarithm of the odds equals the score”. Solving the S-curve for the score gives this line.</p>
+ <dl>
+  <dt data-t="odds">\frac{p}{1 - p}</dt><dd><b>The odds:</b> the probability of “yes” divided by the probability of “no”. A probability of 0.75 is odds of \(0.75 / 0.25 = 3\), spoken “three to one”. A probability of 0.5 is odds of 1, “even”.</dd>
+  <dt data-t="log">\log</dt><dd><b>The natural logarithm.</b> It turns the odds, which run from 0 to infinity, into a number that runs from minus infinity to plus infinity with 0 in the middle. This number is called the log-odds.</dd>
+  <dt data-t="z">z</dt><dd><b>The score.</b> So the score is nothing mysterious: it is the log-odds, and the model is a straight line on the log-odds scale.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> At radius 16 the probability is 0.338, the odds are \(0.338 / 0.662 = 0.51\), about one to two. One more unit of radius adds \(w = 0.893\) to the log-odds, which multiplies the odds by \(e^{0.893} = 2.44\): at radius 17 the odds are \(0.51 \cdot 2.44 = 1.25\) and the probability is \(1.25 / 2.25 \approx 0.56\). The factor 2.44 holds at every radius. It is called the odds ratio of the feature, and it is how a logistic model is read.</p></div>
+</div>
+
+<p>The model is linear in the <b>log-odds</b>. A coefficient \(w\) means that one more unit of the feature multiplies the odds by \(e^{w}\), whatever the starting point. The decision boundary \(p = 0.5\) is the set of points where \(z = 0\): a straight line when there are two features, and its counterpart in more dimensions, a hyperplane, in general.</p>
+<p class="plain" data-label="In plain words: how the weights are found">Linear regression measured its misses by squared distances. For probabilities a different yardstick is used. It asks: how much probability did the model give to what really happened? Giving it nearly all is nearly free. Giving it very little is punished very hard.</p>
+
+<div class="fx">
+ <h4>The log-loss: the yardstick that training makes small</h4>
+ <div class="eq">\text{log-loss} = \T{avg}{-\frac{1}{n} \sum_{i=1}^{n}} \Bigl[ \T{yes}{y_i \log p_i} + \T{no}{(1 - y_i) \log (1 - p_i)} \Bigr]</div>
+ <p class="say"><b>Read it as:</b> “for every case take the logarithm of the probability that the model gave to the true outcome, average these, and flip the sign”.</p>
+ <dl>
+  <dt>y_i</dt><dd><b>The true outcome of case \(i\),</b> coded as 1 for “yes” and 0 for “no”. This coding is what makes the two terms in the bracket work as a switch.</dd>
+  <dt>p_i</dt><dd><b>The predicted probability of “yes”</b> for case \(i\). The probability of “no” is then \(1 - p_i\).</dd>
+  <dt data-t="yes">y_i \log p_i</dt><dd><b>The term for a true “yes”.</b> If \(y_i = 1\) it equals \(\log p_i\); if \(y_i = 0\) it is multiplied by zero and vanishes.</dd>
+  <dt data-t="no">(1 - y_i) \log (1 - p_i)</dt><dd><b>The term for a true “no”.</b> If \(y_i = 0\) it equals \(\log(1 - p_i)\); if \(y_i = 1\) it vanishes. So for each case exactly one of the two terms is left.</dd>
+  <dt data-t="avg">-\frac{1}{n} \sum_{i=1}^{n}</dt><dd><b>The average over all cases, with the sign flipped.</b> Logarithms of probabilities are negative or zero. The minus sign turns them into a positive cost.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Three tumours. The first is malignant and the model said 0.9: cost \(-\log 0.9 = 0.105\). The second is benign and the model said 0.2 for malignant, that is 0.8 for benign: cost \(-\log 0.8 = 0.223\). The third is malignant and the model said 0.4: cost \(-\log 0.4 = 0.916\). Log-loss: \((0.105 + 0.223 + 0.916)/3 = 0.415\). Had the model said 0.01 for the third tumour, that case alone would have cost \(-\log 0.01 = 4.6\). Confident mistakes are punished severely.</p></div>
+</div>
+
+<p>Training minimises the log-loss. Its landscape has a single lowest point, like the bowl of least squares, but there is no direct formula for it; the software approaches it in steps. scikit-learn's <code>LogisticRegression</code> adds a ridge penalty (unit 4) by default, with strength set by <code>C = 1</code>. So the default model is already regularised and expects scaled features.</p>
 
 <section class="lab" data-lab="sig">
  <h4>One measurement, one S-curve</h4>
@@ -20,7 +80,54 @@ log-loss = −(1/n) Σ<sub>i</sub> [ y<sub>i</sub> log p<sub>i</sub> + (1 − y<
 </section>
 
 <h3>The confusion matrix, and what to compute from it</h3>
-<p>A probability becomes a decision when you choose a threshold. Every tumour then falls into one of four cells, and each metric is a ratio of those cells.</p>
+<p class="plain">Once you fix a threshold, say “call it malignant above 0.5”, every tumour ends in one of four boxes: correctly flagged, correctly left alone, false alarm, or miss. All the usual scores are simple fractions of these four counts. They differ in which box they put in the spotlight.</p>
+<p>A probability becomes a decision when you choose a threshold. The four counts are arranged in a small table, the confusion matrix. For the two-feature model of the code below at threshold 0.5, on the 143 test tumours:</p>
+<table class="t">
+ <tr><th></th><th>Model says malignant</th><th>Model says benign</th></tr>
+ <tr><td>Really malignant (53)</td><td>45 true positives (TP): found</td><td>8 false negatives (FN): missed</td></tr>
+ <tr><td>Really benign (90)</td><td>3 false positives (FP): false alarms</td><td>87 true negatives (TN): correctly left alone</td></tr>
+</table>
+
+<div class="fx">
+ <h4>Recall and precision: the two views of the positives</h4>
+ <div class="eq">\text{recall} = \frac{\T{tp}{\mathrm{TP}}}{\T{tp}{\mathrm{TP}} + \T{fn}{\mathrm{FN}}}</div>
+ <div class="eq">\text{precision} = \frac{\T{tp}{\mathrm{TP}}}{\T{tp}{\mathrm{TP}} + \T{fp}{\mathrm{FP}}}</div>
+ <p class="say"><b>Read them as:</b> “of all cases that really are positive, the share we found” and “of all cases we flagged, the share that really are positive”.</p>
+ <dl>
+  <dt data-t="tp">\mathrm{TP}</dt><dd><b>True positives:</b> flagged, and rightly so.</dd>
+  <dt data-t="fn">\mathrm{FN}</dt><dd><b>False negatives:</b> the misses. \(\mathrm{TP} + \mathrm{FN}\) is therefore the number of all real positives. Recall looks along the first row of the table.</dd>
+  <dt data-t="fp">\mathrm{FP}</dt><dd><b>False positives:</b> the false alarms. \(\mathrm{TP} + \mathrm{FP}\) is the number of all cases the model flagged. Precision looks down the first column of the table.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Recall: \(45 / (45 + 8) = 0.849\). The model finds 85% of the malignant tumours and misses 8. Precision: \(45 / (45 + 3) = 0.938\). Of 48 alarms, 45 are real. Recall is also called sensitivity. Precision depends on how common positives are: with the same model and fewer malignant cases among the patients, more of the alarms would be false.</p></div>
+</div>
+
+<div class="fx">
+ <h4>Specificity, accuracy and balanced accuracy</h4>
+ <div class="eq">\text{specificity} = \frac{\T{tn}{\mathrm{TN}}}{\T{tn}{\mathrm{TN}} + \T{fp}{\mathrm{FP}}}</div>
+ <div class="eq">\text{accuracy} = \frac{\T{tp}{\mathrm{TP}} + \T{tn}{\mathrm{TN}}}{\T{n}{n}}</div>
+ <div class="eq">\text{balanced accuracy} = \frac{\text{recall} + \text{specificity}}{2}</div>
+ <p class="say"><b>Read them as:</b> “of all real negatives, the share we left alone”; “the share of all decisions that are right”; “the average of the two hit rates, one per class”.</p>
+ <dl>
+  <dt data-t="tn">\mathrm{TN}</dt><dd><b>True negatives:</b> correctly left alone.</dd>
+  <dt data-t="fp">\mathrm{FP}</dt><dd><b>False positives.</b> \(\mathrm{TN} + \mathrm{FP}\) is the number of all real negatives, the second row of the table.</dd>
+  <dt data-t="tp">\mathrm{TP}</dt><dd><b>True positives.</b> \(\mathrm{TP} + \mathrm{TN}\) counts every correct decision.</dd>
+  <dt data-t="n">n</dt><dd><b>The number of all cases,</b> here 143.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Specificity: \(87 / (87 + 3) = 0.967\). Accuracy: \((45 + 87) / 143 = 0.923\). Balanced accuracy: \((0.849 + 0.967)/2 = 0.908\). Accuracy is misleading when one class is rare. If only 1 patient in 100 were ill, the rule “everybody is healthy” would be 99% accurate and find nobody; its balanced accuracy would be 0.5.</p></div>
+</div>
+
+<div class="fx">
+ <h4>F1: one number that is high only if precision and recall both are</h4>
+ <div class="eq">F_1 = \frac{2 \cdot \T{P}{\text{precision}} \cdot \T{R}{\text{recall}}}{\T{P}{\text{precision}} + \T{R}{\text{recall}}}</div>
+ <p class="say"><b>Read it as:</b> “two times precision times recall, divided by their sum”.</p>
+ <dl>
+  <dt data-t="P">\text{precision}</dt><dd><b>The share of alarms that are real.</b></dd>
+  <dt data-t="R">\text{recall}</dt><dd><b>The share of real positives that were found.</b></dd>
+  <dt>\frac{2 \cdot a \cdot b}{a + b}</dt><dd><b>A special kind of average,</b> called the harmonic mean. It is pulled towards the smaller of the two numbers. An ordinary average of 1.0 and 0.0 would be 0.5; this one is 0.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> \(F_1 = 2 \cdot 0.938 \cdot 0.849 / (0.938 + 0.849) = 0.891\). A model that flags everybody has recall 1.0 and, here, precision \(53/143 = 0.37\); its F1 is only 0.54. A variant called \(F_\beta\) counts recall \(\beta\) times as much as precision, for cases where misses are worse than false alarms.</p></div>
+</div>
+
 <div class="scroll"><table class="t">
  <tr><th>Metric</th><th>Formula</th><th>Question it answers</th></tr>
  <tr><td>Accuracy</td><td>(TP + TN) / n</td><td>How often is the decision right? Misleading when one class is rare.</td></tr>
@@ -38,8 +145,40 @@ log-loss = −(1/n) Σ<sub>i</sub> [ y<sub>i</sub> log p<sub>i</sub> + (1 − y<
 </section>
 
 <h3>Curves: every threshold at once</h3>
-<p>The <b>ROC curve</b> plots recall against the false-positive rate for all thresholds. The area under it (AUC) has a direct meaning: the probability that a randomly chosen positive receives a higher score than a randomly chosen negative. An AUC of 0.5 is random ranking; 1.0 is perfect. The <b>precision–recall curve</b> plots precision against recall. Its baseline is the share of positives in the data, and its area is the average precision. When positives are rare, the PR curve shows problems that the ROC curve hides (unit 14).</p>
-<p>Neither curve says whether the probabilities themselves are right. Log-loss and the <b>Brier score</b>, the mean squared difference between predicted probability and outcome, do. A model can rank perfectly and still claim 99% where 70% would be honest.</p>
+<p class="plain">Precision and recall belong to one particular threshold. To judge the model itself, before any threshold is chosen, ask a different question: does it give higher probabilities to the real “yes” cases than to the real “no” cases? A model that sorts the cases well can be given any threshold later. Two curves show the quality of this sorting.</p>
+<p>The <b>ROC curve</b> is drawn by sliding the threshold from 1 down to 0 and marking, at each position, the share of real positives found so far (recall) against the share of real negatives wrongly flagged so far (the false-positive rate).</p>
+
+<div class="fx">
+ <h4>The ROC curve and the area under it</h4>
+ <div class="eq">\T{fpr}{\text{false-positive rate}} = \frac{\T{fp}{\mathrm{FP}}}{\T{fp}{\mathrm{FP}} + \T{tn}{\mathrm{TN}}}</div>
+ <div class="eq">\T{auc}{\mathrm{AUC}} = P\bigl(\T{sp}{s_{+}} \gt \T{sn}{s_{-}}\bigr)</div>
+ <p class="say"><b>Read them as:</b> “of all real negatives, the share that was flagged anyway” and “the AUC is the probability that a randomly picked positive case gets a higher score than a randomly picked negative case”.</p>
+ <dl>
+  <dt data-t="fpr" data-text>false-positive rate</dt><dd><b>The horizontal axis of the ROC curve.</b> It equals one minus the specificity.</dd>
+  <dt data-t="fp">\mathrm{FP}</dt><dd><b>False positives:</b> false alarms.</dd>
+  <dt data-t="tn">\mathrm{TN}</dt><dd><b>True negatives.</b> \(\mathrm{FP} + \mathrm{TN}\) is the number of all real negatives.</dd>
+  <dt data-t="auc">\mathrm{AUC}</dt><dd><b>The area under the ROC curve,</b> a number between 0 and 1. 0.5 is what random scores achieve; 1.0 is a perfect sorting.</dd>
+  <dt data-t="sp">s_{+}</dt><dd><b>The score of one positive case,</b> picked at random.</dd>
+  <dt data-t="sn">s_{-}</dt><dd><b>The score of one negative case,</b> picked at random. \(P(\;)\) reads “the probability that”, and \(\gt\) reads “is greater than”.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Three malignant tumours have scores 0.9, 0.8 and 0.4; two benign ones have 0.5 and 0.1. There are \(3 \cdot 2 = 6\) pairs of one malignant and one benign tumour. In five of them the malignant tumour has the higher score; only the pair 0.4 against 0.5 is the wrong way round. \(\mathrm{AUC} = 5/6 = 0.83\). The false-positive rate at threshold 0.5 in the table above is \(3 / (3 + 87) = 0.033\).</p></div>
+</div>
+
+<p>The <b>precision–recall curve</b> plots precision against recall for all thresholds. Its baseline is the share of positives in the data, and its area is called the average precision. When positives are rare, this curve shows problems that the ROC curve hides (unit 14).</p>
+<p>Neither curve says whether the probabilities themselves are right. A model can sort perfectly and still claim 99% where 70% would be honest. Two scores check the probabilities directly: the log-loss from above, and the Brier score.</p>
+
+<div class="fx">
+ <h4>The Brier score: squared error for probabilities</h4>
+ <div class="eq">\text{Brier} = \T{avg}{\frac{1}{n} \sum_{i=1}^{n}} \bigl( \T{p}{p_i} - \T{y}{y_i} \bigr)^{2}</div>
+ <p class="say"><b>Read it as:</b> “the average squared difference between the predicted probability and what happened”.</p>
+ <dl>
+  <dt data-t="p">p_i</dt><dd><b>The predicted probability of “yes”</b> for case \(i\).</dd>
+  <dt data-t="y">y_i</dt><dd><b>What happened:</b> 1 for “yes”, 0 for “no”.</dd>
+  <dt data-t="avg">\frac{1}{n} \sum_{i=1}^{n}</dt><dd><b>The average over all cases.</b> 0 is perfect. Always saying 0.5 gives 0.25.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> The three tumours from the log-loss example: \((0.9 - 1)^2 = 0.01\), \((0.2 - 0)^2 = 0.04\) and \((0.4 - 1)^2 = 0.36\). Brier score: \(0.41 / 3 = 0.137\). The Brier score is the mean squared error of unit 3 applied to probabilities. It punishes a confident mistake less harshly than the log-loss does: a probability of 0.01 for something that happened costs 0.98 here and 4.6 there.</p></div>
+</div>
+
 <table class="t">
  <tr><th>Question</th><th>Metric</th></tr>
  <tr><td>How good is the ranking overall?</td><td>ROC AUC</td></tr>
@@ -49,14 +188,29 @@ log-loss = −(1/n) Σ<sub>i</sub> [ y<sub>i</sub> log p<sub>i</sub> + (1 − y<
 </table>
 
 <h3>More than two classes</h3>
-<p>With K classes the model computes one score per class and the softmax function turns the scores into probabilities that sum to one. The confusion matrix becomes K × K and every class gets its own precision and recall. To report one number, average them: <b>macro</b> gives every class equal weight, <b>weighted</b> weights by class size, and <b>micro</b> pools all decisions, which for single-label problems equals accuracy.</p>
+<p class="plain">With three penguin species there is no single “yes”. The model then calculates one score per species and turns the three scores into three probabilities that add up to 1. The species with the largest probability is the answer.</p>
+
+<div class="fx">
+ <h4>Softmax: from several scores to probabilities that sum to one</h4>
+ <div class="eq">\T{p}{p_k} = \frac{\T{ez}{e^{z_k}}}{\T{sum}{\sum_{j=1}^{K} e^{z_j}}}</div>
+ <p class="say"><b>Read it as:</b> “the probability of class k is e to the power of its score, divided by the sum of the same quantity over all classes”.</p>
+ <dl>
+  <dt data-t="p">p_k</dt><dd><b>The probability of class \(k\),</b> for example of “Gentoo”.</dd>
+  <dt data-t="ez">e^{z_k}</dt><dd><b>The score of class \(k\), made positive.</b> \(z_k\) is a weighted sum as in step 1, with its own weights for each class. Raising \(e\) to that power gives a positive number that grows quickly with the score.</dd>
+  <dt data-t="sum">\sum_{j=1}^{K} e^{z_j}</dt><dd><b>The same quantity added up over all \(K\) classes.</b> Dividing by it makes the probabilities sum to exactly 1.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Three classes with scores 2, 1 and 0. \(e^2 = 7.39\), \(e^1 = 2.72\), \(e^0 = 1\); their sum is 11.11. Probabilities: \(7.39/11.11 = 0.665\), \(2.72/11.11 = 0.245\) and \(1/11.11 = 0.090\). They add up to 1. With two classes, softmax reduces to the S-curve of step 2.</p></div>
+</div>
+
+<p>The confusion matrix becomes a table with \(K\) rows and \(K\) columns, and every class gets its own precision and recall. To report one number, average them: <b>macro</b> gives every class equal weight, <b>weighted</b> weights by class size, and <b>micro</b> pools all decisions, which equals accuracy when every case has exactly one class.</p>
 <figure data-fig="multi"><figcaption><b>Confusion matrix for three penguin species</b>, softmax regression on bill length and depth, 84 test birds. Rows are the true species. The errors sit between Adelie and Chinstrap and between Chinstrap and Gentoo; macro-averaged recall weights the small Chinstrap class as much as the others.</figcaption></figure>
 
 <h3>Tune it</h3>
+<p class="plain">Two things can be adjusted, and they are of different kinds. The penalty strength changes the model itself and is chosen by cross-validation. The threshold does not change the model at all; it is chosen afterwards from what each kind of error costs.</p>
 <table class="t">
  <tr><th>Setting</th><th>What it does</th><th>How to search</th></tr>
- <tr><td><code>C</code></td><td>Inverse penalty strength. Small C shrinks coefficients and flattens the probabilities.</td><td>Log grid from 0.001 to 1,000, scored by log-loss or AUC.</td></tr>
- <tr><td>Penalty type</td><td>L2 by default; L1 or elastic net give sparse models (unit 4).</td><td>By purpose: prediction or selection.</td></tr>
+ <tr><td><code>C</code></td><td>Inverse penalty strength. Small C shrinks coefficients and flattens the probabilities.</td><td>A grid from 0.001 to 1,000 in equal multiplicative steps, scored by log-loss or AUC.</td></tr>
+ <tr><td>Penalty type</td><td>Ridge (“L2”) by default; lasso (“L1”) or elastic net give sparse models (unit 4).</td><td>By purpose: prediction or selection.</td></tr>
  <tr><td><code>class_weight</code></td><td>Makes errors on a rare class count more in the loss.</td><td><code>None</code> or <code>"balanced"</code>; unit 14.</td></tr>
  <tr><td>Decision threshold</td><td>Not part of the fit. Converts probability into action.</td><td>On validation data, from the costs of the two errors; <code>TunedThresholdClassifierCV</code>.</td></tr>
 </table>

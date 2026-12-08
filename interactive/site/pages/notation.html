@@ -1,0 +1,147 @@
+<h1>How to read the formulas</h1>
+<p class="lede">A formula is a recipe written in shorthand. Every symbol stands for a number or for an instruction such as “add these up”. This page explains every kind of symbol the course uses: how to say it, and what to do with it. Nothing beyond adding, subtracting, multiplying and dividing is assumed.</p>
+
+<section class="start" data-nohelp>
+ <h3>Three habits that make formulas readable</h3>
+ <ul>
+  <li><b>Say it aloud.</b> Every formula in the course comes with a sentence that starts with “Read it as”. If you can say the sentence, you understand the formula.</li>
+  <li><b>Work from the inside out.</b> Start with what stands inside the innermost brackets, then apply what surrounds it, exactly like the order of operations at school: brackets first, then powers, then times and divide, then plus and minus.</li>
+  <li><b>Put in numbers.</b> Every formula card ends with a small example. Redo it on paper once; the symbols stop being abstract after that.</li>
+ </ul>
+ <p>Each formula in the units is shown as a card. The parts of the formula are coloured, and the table below it explains every part in the same colour. Point at a row to see where the part sits.</p>
+</section>
+
+<h3>Letters stand for numbers</h3>
+<p class="plain">A letter is a placeholder for a number that differs from case to case. Writing \(x\) for “the body-mass index of whichever patient we are looking at” makes it possible to state a rule once for all patients. The course uses the same letters for the same things throughout.</p>
+<div class="scroll"><table class="sym">
+ <tr><th>Symbol</th><th>Say</th><th>Stands for</th><th>Example</th></tr>
+ <tr><td>\(x\)</td><td>x</td><td>A feature value: one known fact about a case.</td><td>The body-mass index of a patient, 30.</td></tr>
+ <tr><td>\(y\)</td><td>y</td><td>The true value of the target, the thing to predict.</td><td>The disease score one year later, 233.</td></tr>
+ <tr><td>\(\hat y\)</td><td>y hat</td><td>The value the model predicts for \(y\).</td><td>The model says 220.</td></tr>
+ <tr><td>\(n\)</td><td>n</td><td>The number of rows (cases) in the data.</td><td>442 patients: \(n = 442\).</td></tr>
+ <tr><td>\(p\)</td><td>p</td><td>The number of features. As a lower-case letter in a classification unit, \(p\) is also used for a probability; the text says which.</td><td>Ten measurements per patient: \(p = 10\).</td></tr>
+ <tr><td>\(w,\; b\)</td><td>w, b</td><td>The numbers a model learns: weights (one per feature) and the intercept, the base value.</td><td>\(\hat y = b + w\,x\) with \(b = 50\), \(w = 4\).</td></tr>
+ <tr><td>\(k,\; K,\; B,\; M\)</td><td>k, K, B, M</td><td>Counts of other things: neighbours, classes, folds, trees. The card says which.</td><td>\(K = 3\) penguin species.</td></tr>
+ <tr><td>\(f(x)\)</td><td>f of x</td><td>A rule \(f\) applied to the input \(x\): the value the rule returns. \(\hat f\) is the rule the model has learned.</td><td>If \(f(x) = 2x + 1\), then \(f(3) = 7\).</td></tr>
+ <tr><td>\(e\) or \(r\)</td><td>e, r</td><td>A residual: actual value minus predicted value.</td><td>\(233 - 220 = 13\).</td></tr>
+</table></div>
+
+<h3>Greek letters</h3>
+<p class="plain">Greek letters are used when the ordinary alphabet runs out, and by convention for two things: settings you choose yourself, and properties of the data such as its average and spread. They are ordinary placeholders with unfamiliar shapes.</p>
+<div class="scroll"><table class="sym">
+ <tr><th>Symbol</th><th>Say</th><th>Usual meaning in this course</th><th>Where</th></tr>
+ <tr><td>\(\alpha\)</td><td>alpha</td><td>The strength of a penalty; also a smoothing amount.</td><td>Units 4, 8, 10, 20</td></tr>
+ <tr><td>\(\lambda\)</td><td>lambda</td><td>The strength of a penalty in general formulas.</td><td>Unit 1</td></tr>
+ <tr><td>\(\gamma\)</td><td>gamma</td><td>How far the influence of one training point reaches in a kernel.</td><td>Unit 9</td></tr>
+ <tr><td>\(\eta,\; \nu\)</td><td>eta, nu</td><td>The learning rate: the size of one improvement step.</td><td>Units 12, 19</td></tr>
+ <tr><td>\(\mu\)</td><td>mu</td><td>A mean, or the centre of a group of points.</td><td>Units 8, 16</td></tr>
+ <tr><td>\(\sigma\)</td><td>sigma (small)</td><td>A standard deviation; \(\sigma^2\) is a variance. In unit 5, \(\sigma(z)\) is also the name of the S-shaped function that turns a number into a probability.</td><td>Units 4, 5, 11</td></tr>
+ <tr><td>\(\rho\)</td><td>rho</td><td>A correlation: a number between −1 and 1 that says how closely two things move together.</td><td>Units 11, 17, 20</td></tr>
+ <tr><td>\(\varphi\)</td><td>phi</td><td>The contribution of one feature to one prediction.</td><td>Unit 15</td></tr>
+ <tr><td>\(\varepsilon\)</td><td>epsilon</td><td>A small quantity: random noise, or a small radius.</td><td>Units 4, 16</td></tr>
+ <tr><td>\(\Sigma\)</td><td>sigma (capital)</td><td>The instruction “add up”, explained below.</td><td>Everywhere</td></tr>
+</table></div>
+
+<h3>Small marks on letters</h3>
+<p class="plain">Marks above, below and beside a letter do not change which quantity is meant. They say which one of many, or which version.</p>
+<div class="scroll"><table class="sym">
+ <tr><th>Symbol</th><th>Say</th><th>Meaning</th><th>Example</th></tr>
+ <tr><td>\(x_i\)</td><td>x i, or x sub i</td><td>A subscript is a label that says which one. \(x_i\) is the value of row number \(i\).</td><td>\(x_1 = 30\) is the first patient's value, \(x_2 = 24\) the second's.</td></tr>
+ <tr><td>\(x_{ij}\)</td><td>x i j</td><td>Two labels: row \(i\), feature \(j\). One cell of the table.</td><td>\(x_{2,3}\): patient 2, third measurement.</td></tr>
+ <tr><td>\(\hat y\)</td><td>y hat</td><td>A hat marks something that was estimated from data.</td><td>\(y = 233\) was measured, \(\hat y = 220\) was predicted.</td></tr>
+ <tr><td>\(\bar x\)</td><td>x bar</td><td>A bar marks the average over all rows.</td><td>Values 2, 4, 9: \(\bar x = 5\).</td></tr>
+ <tr><td>\(x^2\)</td><td>x squared</td><td>A raised number is a power: multiply the value by itself that many times.</td><td>\(5^2 = 25\), \(2^3 = 8\).</td></tr>
+ <tr><td>\(W'\)</td><td>W prime</td><td>A changed version of the same thing.</td><td>The weights after an update.</td></tr>
+ <tr><td>\(t^*\)</td><td>t star</td><td>The best value of a setting.</td><td>The threshold with the lowest cost.</td></tr>
+ <tr><td>\(X,\; W\)</td><td>capital X, capital W</td><td>A capital letter stands for a whole table of numbers, a matrix, with rows and columns.</td><td>\(X\): 442 rows, 10 columns.</td></tr>
+ <tr><td>\(X^\top,\; X^{-1}\)</td><td>X transpose, X inverse</td><td>On a table the raised marks are not powers. \(\top\) swaps rows and columns. \(-1\) is the table counterpart of “one divided by”.</td><td>Unit 3, the direct solution.</td></tr>
+</table></div>
+
+<h3>Instructions: what to do with the numbers</h3>
+<p class="plain">Some symbols are verbs. They tell you to add up, to take a size, or to search for the best value. The most common one by far is the sum sign.</p>
+
+<div class="fx">
+ <h4>The sum sign</h4>
+ <div class="eq">\T{sum}{\sum_{\T{from}{i=1}}^{\T{to}{n}}} \T{what}{x_i} \;=\; x_1 + x_2 + \dots + x_n</div>
+ <p class="say"><b>Read it as:</b> “the sum of x i, for i from 1 to n”. Take the first value, the second, and so on up to the last, and add them all.</p>
+ <dl>
+  <dt data-t="sum">\sum</dt><dd><b>“Add up.”</b> The capital Greek letter sigma, an S for sum.</dd>
+  <dt data-t="from">i = 1</dt><dd><b>Where the counting starts.</b> The letter \(i\) is a counter. It starts at 1.</dd>
+  <dt data-t="to">n</dt><dd><b>Where the counting stops.</b> The counter goes up in steps of one until it reaches \(n\). When the limits are left out, as in \(\sum_i\), the sum runs over all rows.</dd>
+  <dt data-t="what">x_i</dt><dd><b>What to add in each step.</b> For \(i = 1\) this is \(x_1\), for \(i = 2\) it is \(x_2\). Anything can stand here, for example a squared residual.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> For the values 4, 7, 1, 8 and 5, \(\sum_{i=1}^{3} x_i = 4 + 7 + 1 = 12\) and \(\sum_{i=1}^{5} x_i = 25\). Dividing a sum by the number of values gives their average: \(\frac{1}{5}\sum_{i=1}^{5} x_i = 5\). The pair \(\frac{1}{n}\sum\) therefore always means “the average of”.</p></div>
+</div>
+<div class="demo" data-demo="sum"></div>
+
+<div class="scroll"><table class="sym">
+ <tr><th>Symbol</th><th>Say</th><th>What to do</th><th>Example</th></tr>
+ <tr><td>\(\frac{1}{n}\sum_{i=1}^{n}\)</td><td>the average of</td><td>Add up over all rows, divide by the number of rows.</td><td>Values 2, 4, 9: \((2 + 4 + 9)/3 = 5\).</td></tr>
+ <tr><td>\(\prod\)</td><td>the product of</td><td>Like the sum sign, with multiplying in place of adding.</td><td>\(\prod_{i=1}^{3} x_i = 2 \cdot 4 \cdot 9 = 72\).</td></tr>
+ <tr><td>\(|x|\)</td><td>the absolute value of x</td><td>Drop the minus sign: the size of a number.</td><td>\(|-20| = 20\), \(|13| = 13\).</td></tr>
+ <tr><td>\(\sqrt{x}\)</td><td>the square root of x</td><td>The number that gives \(x\) when multiplied by itself. It undoes squaring.</td><td>\(\sqrt{25} = 5\).</td></tr>
+ <tr><td>\(w \cdot x\)</td><td>w dot x</td><td>For two lists of equal length: multiply them pairwise and add the results. A weighted sum.</td><td>\((4,\, 0.5) \cdot (30,\, 100) = 120 + 50 = 170\).</td></tr>
+ <tr><td>\(\lVert x \rVert\)</td><td>the length of x</td><td>For a list of numbers seen as an arrow: square each entry, add, take the root. \(\lVert a - b \rVert\) is the distance between two points.</td><td>\(\lVert (3,\, 4) \rVert = \sqrt{9 + 16} = 5\).</td></tr>
+ <tr><td>\(\min,\; \max\)</td><td>minimum, maximum</td><td>The smallest or largest value. \(\max(0, z)\) is the larger of 0 and \(z\).</td><td>\(\max(0, -3) = 0\), \(\max(0, 2) = 2\).</td></tr>
+ <tr><td>\(\min_{w}\)</td><td>minimise over w</td><td>Change \(w\) until the expression that follows is as small as it can get.</td><td>Fitting a model.</td></tr>
+ <tr><td>\(\arg\min_{w}\)</td><td>arg min over w</td><td>Not the smallest value itself: the setting of \(w\) at which it is reached.</td><td>\((w - 3)^2\) has minimum 0, reached at \(w = 3\).</td></tr>
+ <tr><td>\(\leftarrow\)</td><td>becomes</td><td>Replace the value on the left by the result on the right. One step of a repeated procedure.</td><td>\(w \leftarrow w - 0.1\).</td></tr>
+ <tr><td>\(\approx,\; \propto\)</td><td>is about, is proportional to</td><td>Nearly equal; equal up to a fixed factor.</td><td>\(\sqrt{198} \approx 14.1\).</td></tr>
+ <tr><td>\(\in\)</td><td>is one of</td><td>The value on the left belongs to the collection on the right.</td><td>\(y \in \{0, 1\}\): y is 0 or 1.</td></tr>
+</table></div>
+
+<h3>Logarithm and exponential</h3>
+<p class="plain">Two functions appear wherever chances or growth are involved. The exponential turns adding into multiplying. The logarithm is its reverse and turns multiplying into adding. That is the only property the course needs.</p>
+<div class="fx">
+ <h4>The logarithm turns “times” into “plus”</h4>
+ <div class="eq">\T{log}{\log}(\T{a}{a} \cdot \T{b}{b}) = \log \T{a}{a} + \log \T{b}{b}</div>
+ <div class="eq">\T{log}{\log}_{10} 1000 = 3 \quad\text{because}\quad 10^{3} = 1000</div>
+ <p class="say"><b>Read it as:</b> “the logarithm of a product is the sum of the logarithms”. The logarithm of a number asks: to which power must the base be raised to give this number?</p>
+ <dl>
+  <dt data-t="log">\log</dt><dd><b>The logarithm.</b> With base 10 it counts the zeros: \(\log_{10} 100 = 2\), \(\log_{10} 1000 = 3\). In machine learning \(\log\) without a base nearly always means the natural logarithm, also written \(\ln\), whose base is the number \(e \approx 2.718\). The base changes all values by one fixed factor and nothing else.</dd>
+  <dt data-t="a">a</dt><dd><b>A positive number.</b> Logarithms exist for positive numbers only. \(\log 1 = 0\); numbers below 1 have a negative logarithm, and the closer a number is to 0, the more negative its logarithm.</dd>
+  <dt data-t="b">b</dt><dd><b>A second positive number.</b></dd>
+  <dt>e^{z} = \exp(z)</dt><dd><b>The exponential function,</b> the reverse of the natural logarithm. For a whole number \(z\) it is \(e\) multiplied by itself \(z\) times, and it fills in smoothly in between. It is always positive, equals 1 at \(z = 0\), grows very fast for positive \(z\) and shrinks towards 0 for negative \(z\).</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> \(\log_{10}(100 \cdot 1000) = \log_{10} 100 + \log_{10} 1000 = 2 + 3 = 5\), and indeed \(100 \cdot 1000 = 10^5\). With the natural logarithm: \(\ln 0.5 = -0.69\), \(\ln 0.1 = -2.30\), \(\ln 0.01 = -4.61\). A model that gave the true outcome a probability of only 0.01 is charged 4.61 by the log-loss of unit 5; one that gave it 0.5 is charged 0.69.</p>
+ <p><b>Why models use it.</b> Many chances multiplied together become a number too small to handle. Their logarithms can be added instead. And a quantity that grows by a factor, such as a price, becomes one that grows by steps.</p></div>
+</div>
+
+<h3>Chances</h3>
+<p class="plain">A probability is a number between 0 and 1 that says how often something happens among comparable cases. The only notation that needs care is the vertical bar, which narrows down the cases you are talking about.</p>
+<div class="fx">
+ <h4>Probability, and probability “given that”</h4>
+ <div class="eq">\T{P}{P}(\T{A}{A}) \qquad\qquad \T{P}{P}(\T{A}{A} \T{bar}{\mid} \T{B}{B})</div>
+ <p class="say"><b>Read it as:</b> “the probability of A” and “the probability of A given B”.</p>
+ <dl>
+  <dt data-t="P">P(\;)</dt><dd><b>“The probability of”</b> whatever stands in the brackets. 0 means never, 1 means always, 0.2 means in 20 of 100 comparable cases.</dd>
+  <dt data-t="A">A</dt><dd><b>The event you ask about,</b> for example “the message is spam”.</dd>
+  <dt data-t="bar">\mid</dt><dd><b>“Given that”.</b> Everything to the right of the bar is taken as known. It restricts the cases you count.</dd>
+  <dt data-t="B">B</dt><dd><b>What is known,</b> for example “the message contains the word prize”.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Of 100 messages, 20 are spam. The word “prize” occurs in 12 of the 20 spam messages and in 4 of the 80 others. Then \(P(\text{spam}) = 20/100 = 0.2\). Among spam messages, \(P(\text{prize} \mid \text{spam}) = 12/20 = 0.6\). Among the 16 messages that contain the word, \(P(\text{spam} \mid \text{prize}) = 12/16 = 0.75\). The two directions are different questions with different answers. Unit 8 shows how to get from one to the other.</p></div>
+</div>
+<div class="scroll"><table class="sym">
+ <tr><th>Symbol</th><th>Say</th><th>Meaning</th><th>Example</th></tr>
+ <tr><td>\(E[\,X\,]\)</td><td>the expected value of X</td><td>The average you would get in the long run if the same situation were repeated very often.</td><td>A fair die: \(E[X] = 3.5\).</td></tr>
+ <tr><td>\(\mathrm{Var}(X)\)</td><td>the variance of X</td><td>The average squared distance from the expected value: how much the results scatter.</td><td>Values 2, 4, 9 around their mean 5: \((9 + 1 + 16)/3 = 8.7\).</td></tr>
+ <tr><td>\(\frac{p}{1 - p}\)</td><td>the odds</td><td>The chance that something happens divided by the chance that it does not.</td><td>\(p = 0.75\): odds \(0.75 / 0.25 = 3\), “three to one”.</td></tr>
+</table></div>
+
+<h3>Slopes</h3>
+<p class="plain">Training a neural network or a boosted model means walking downhill on a landscape whose height is the error. To walk downhill you need to know the slope under your feet. The symbols with the curly d describe exactly that.</p>
+<div class="fx">
+ <h4>The slope of the loss with respect to one weight</h4>
+ <div class="eq">\frac{\T{d}{\partial}\, \T{loss}{\text{loss}}}{\T{d}{\partial}\, \T{w}{w}}</div>
+ <p class="say"><b>Read it as:</b> “the slope of the loss with respect to w”: by how much the loss changes when this one weight is raised a tiny bit and everything else stays as it is.</p>
+ <dl>
+  <dt data-t="d">\partial</dt><dd><b>“A tiny change in”.</b> The curly d is not a number. The whole fraction is one symbol and means “tiny change of the top, divided by the tiny change of the bottom that caused it”.</dd>
+  <dt data-t="loss">\text{loss}</dt><dd><b>The quantity being watched:</b> how wrong the model currently is.</dd>
+  <dt data-t="w">w</dt><dd><b>The one weight being nudged.</b> A model with a thousand weights has a thousand such slopes. The list of all of them is called the gradient, written \(\nabla\).</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> The loss is 2.000. Raising one weight from 0.50 to 0.51 raises the loss to 2.030. The slope is about \(0.030 / 0.01 = 3\). It is positive, so raising the weight makes things worse, and the weight should be lowered. Gradient descent does this for every weight at once: \(w \leftarrow w - \eta \cdot 3\), where the learning rate \(\eta\) sets how far to go. With \(\eta = 0.1\) the weight moves from 0.50 to 0.20.</p></div>
+</div>
+
+<h3>Every formula of the course</h3>
+<p>The formula cards of all units, in order. A link opens the unit at the card.</p>
+<div data-formulas></div>

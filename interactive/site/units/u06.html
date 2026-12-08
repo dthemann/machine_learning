@@ -1,17 +1,52 @@
-<p class="lede">Every score in this course is an estimate, and an estimate has an error bar. This unit is about how to design the validation so that the number means what you think it means, and how to tell how far it can be trusted.</p>
+<p class="lede">Every score in this course is an estimate, and an estimate has a margin of error. This unit shows how to set up the test so that the number means what you think it means, and how to tell how far it can be trusted.</p>
 <ul class="goals">
  <li>Explain what k-fold cross-validation estimates and how noisy that estimate is</li>
  <li>Read a learning curve and decide whether more data or a different model is needed</li>
  <li>Pick a split design that matches how the model will be used: random, grouped or by time</li>
 </ul>
 
+<section class="start">
+ <h3>The idea in everyday terms</h3>
+ <p>An opinion poll asks a thousand people and reports “42%, give or take three points”. Ask a different thousand and the result is 40% or 44%. Nobody is surprised: the poll is a sample. A test score is exactly such a poll. The test rows are a sample of all the cases the model will ever meet, and other test rows would have given another score. A serious report states the margin along with the number.</p>
+ <p>There is a simple way to get a steadier number from the same data. Cut the data into five parts. Let each part take one turn as the exam while the model studies the other four. Then average the five exam results. This is cross-validation.</p>
+ <p>And the exam must resemble real use. If the model will be used on next year's customers, testing it on customers from the middle of last year is too easy. The unit uses two datasets: 1,128 molecules for which we predict how well they dissolve in water, and the phone calls of a bank's marketing campaign.</p>
+ <div class="kw" data-terms="validation set|cross-validation|fold|standard error|confidence interval|learning curve|bootstrap|stratified"></div>
+</section>
+
 <h3>Three reasons a score is uncertain</h3>
+<p class="plain">The number you measure wobbles for three reasons. Other test cases would give another score. Other training cases would give another model. And if you try twenty models and keep the best, part of its lead is plain luck.</p>
 <p>The validation rows are a sample, so a different sample gives a different score. The training rows are a sample too, so a different sample gives a different model. And when you choose the best of several models, you also choose the one whose noise happened to be favourable. Unit 13 deals with the third effect. This unit deals with the first two.</p>
 
 <h3>Cross-validation lets every row do both jobs</h3>
-<p>Hold-out validation spends a fifth of the data on scoring and never trains on it. K-fold cross-validation cuts the data into K parts, trains K times on K − 1 parts, and scores each model on the part it did not see. Every row is used for validation exactly once and for training K − 1 times.</p>
-<pre class="f">CV score = (1/K) Σ<sub>k</sub> loss( rows of fold k ; model trained without fold k )</pre>
-<p>What this estimates is the performance of the <b>procedure</b> (preparation, model and settings) on new data, when trained on about (K − 1)/K of your rows. The model you finally deploy is refitted on all rows.</p>
+<p class="plain">Setting aside one part of the data for checking wastes it for learning, and the check rests on few rows. Cross-validation rotates the roles. Every row is used for learning most of the time and for checking exactly once.</p>
+<p>Hold-out validation spends, say, a fifth of the data on scoring and never trains on it. K-fold cross-validation cuts the data into \(K\) parts called folds, trains \(K\) times on \(K - 1\) of them, and scores each model on the fold it did not see. Every row is used for validation exactly once and for training \(K - 1\) times.</p>
+
+<div class="fx">
+ <h4>The cross-validation score: an average over the folds</h4>
+ <div class="eq">\T{cv}{\mathrm{CV}} = \T{avg}{\frac{1}{K} \sum_{k=1}^{K}} \T{loss}{\ell_k}</div>
+ <p class="say"><b>Read it as:</b> “the cross-validation score is the average of the K fold scores”.</p>
+ <dl>
+  <dt data-t="cv">\mathrm{CV}</dt><dd><b>The cross-validation score:</b> one number for the whole procedure.</dd>
+  <dt data-t="loss">\ell_k</dt><dd><b>The score of fold \(k\),</b> written with a small script L. It is the error measured on the rows of fold \(k\), for a model that was trained on all the other folds and has never seen these rows. Any metric can stand here: RMSE, log-loss, accuracy.</dd>
+  <dt data-t="avg">\frac{1}{K} \sum_{k=1}^{K}</dt><dd><b>The average over the folds.</b> The counter \(k\) runs from fold 1 to fold \(K\).</dd>
+  <dt>K</dt><dd><b>The number of folds.</b> 5 and 10 are the usual choices. With \(K = 5\) each model trains on four fifths of the rows, 80%.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> The random forest of the code below has an RMSE of 0.952, 0.886, 0.905, 0.757 and 0.774 on its five folds. \(\mathrm{CV} = (0.952 + 0.886 + 0.905 + 0.757 + 0.774)/5 = 0.855\). Look at the single folds: the best and the worst differ by almost 0.2. One hold-out split would have reported any one of these five numbers.</p></div>
+</div>
+
+<p>What this estimates is the performance of the <b>procedure</b>, that is preparation, model and settings together, on new data, when it is trained on about \((K - 1)/K\) of your rows. The model you finally put to use is refitted on all rows.</p>
+
+<div class="fx">
+ <h4>How much does the average wobble? The standard error</h4>
+ <div class="eq">\T{se}{\mathrm{SE}} = \frac{\T{s}{s}}{\T{root}{\sqrt{K}}}</div>
+ <p class="say"><b>Read it as:</b> “the standard error of the average is the standard deviation of the fold scores divided by the square root of the number of folds”.</p>
+ <dl>
+  <dt data-t="se">\mathrm{SE}</dt><dd><b>The standard error:</b> a typical distance between the average you calculated and the average you would get with other folds. It is the “give or take” of the score.</dd>
+  <dt data-t="s">s</dt><dd><b>The standard deviation of the fold scores:</b> how much the single folds differ from each other.</dd>
+  <dt data-t="root">\sqrt{K}</dt><dd><b>The square root of the number of folds.</b> An average of several values is steadier than a single value, and the gain grows with the root of their number: four times as many values halve the wobble.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> The five fold scores above have a standard deviation of 0.085. \(\mathrm{SE} = 0.085 / \sqrt{5} = 0.085 / 2.24 = 0.038\). The score would be reported as 0.855 ± 0.038. A warning belongs with this formula: it assumes that the fold scores are independent, and they are not, because any two of the five models share most of their training rows. On small data the true wobble is larger than this formula says. The experiment below measures by how much.</p></div>
+</div>
 
 <section class="lab" data-lab="schemes">
  <h4>Five validation schemes against the truth</h4>
@@ -19,10 +54,11 @@
  <p class="try"><b>Try</b> hold-out against 5-fold at 100 districts: the spread halves. Then compare 5-fold, 10-fold, repeated and leave-one-out: for this stable model they are nearly identical, because what remains is the luck of which 100 districts you were given. Only more data narrows it.</p>
 </section>
 
-<p>Three findings from this experiment carry over to most projects. A single hold-out split is about twice as noisy as k-fold on the same data. Beyond five folds the gain is small for a stable model; repeats and leave-one-out help mainly when the model itself is unstable, as single trees are. And the standard error computed from the spread of the fold scores is too small on small data: at 100 districts it averages $6.9k while the actual spread of the 5-fold estimate is $8.9k, because the folds share most of their training rows and are not independent.</p>
+<p>Three findings from this experiment carry over to most projects. A single hold-out split is about twice as noisy as k-fold on the same data. Beyond five folds the gain is small for a stable model. Repeating the whole cross-validation with new folds, or using as many folds as rows (“leave-one-out”), helps mainly when the model itself is unstable, as single trees are. And the standard error calculated from the spread of the fold scores is too small on small data: at 100 districts it averages $6.9k while the actual spread of the 5-fold estimate is $8.9k, because the folds share most of their training rows and are not independent.</p>
 
 <h3>Learning curves: limited by data, or by the model?</h3>
-<p>A learning curve refits the model on growing subsets of the training data and plots training and validation error against the number of rows. Its shape answers a practical question before you spend money on more data.</p>
+<p class="plain">Before paying for more data, it is worth asking whether more data would help at all. Train the model on 50 rows, then 100, then 200 and so on, and watch the error on unseen rows each time. If the error is still falling at the end, more data will help. If it has gone flat, the model has learned everything it is able to express, and only a different model or better features can improve it.</p>
+<p>A learning curve refits the model on growing subsets of the training data and plots two errors against the number of rows: the error on the rows it trained on, and the error on held-back validation rows. The shape answers a practical question before you spend money on more data.</p>
 
 <section class="lab" data-lab="curve">
  <h4>Would more molecules help?</h4>
@@ -32,25 +68,50 @@
 
 <table class="t">
  <tr><th>Shape</th><th>Diagnosis</th><th>What helps</th></tr>
- <tr><td>Curves have converged at a high error</td><td>Bias-limited (underfitting)</td><td>A more flexible model or better features. More rows do not help.</td></tr>
- <tr><td>Large gap, validation curve still falling</td><td>Variance-limited (overfitting)</td><td>More rows, stronger regularisation, or averaging.</td></tr>
- <tr><td>Curves have converged at a low error</td><td>Near the noise floor</td><td>Nothing in the model. Better measurements or new features only.</td></tr>
+ <tr><td>Curves have converged at a high error</td><td>Bias-limited (underfitting): the model is too rigid</td><td>A more flexible model or better features. More rows do not help.</td></tr>
+ <tr><td>Large gap, validation curve still falling</td><td>Variance-limited (overfitting): the model follows its sample too closely</td><td>More rows, stronger regularisation, or averaging.</td></tr>
+ <tr><td>Curves have converged at a low error</td><td>Near the noise floor: what is left is unpredictable scatter</td><td>Nothing in the model. Better measurements or new features only.</td></tr>
 </table>
-<p>The dashed line makes a point about features. Delaney's equation is a linear model with four terms, one of them a computed octanol–water partition coefficient, and it reaches an RMSE of 0.91. A 200-tree forest on six generic descriptors needs 900 molecules to get to 0.86. A feature that encodes the right chemistry is worth more than a larger model.</p>
+<p>The dashed line makes a point about features. Delaney's equation is a linear model with four terms, one of them a calculated measure of how much a molecule prefers oil to water (the octanol–water partition coefficient), and it reaches an RMSE of 0.91. A forest of 200 trees on six generic descriptors needs 900 molecules to get to 0.86. A feature that encodes the right chemistry is worth more than a larger model.</p>
 
 <h3>The split has to match the deployment</h3>
+<p class="plain">Shuffling the rows before splitting is fair only if the rows have nothing to do with each other and tomorrow looks like yesterday. If the same customer appears in several rows, or if the world changes over time, a shuffled test contains hidden hints and the score comes out too good.</p>
 <p>Random shuffling assumes that the rows are independent and that the future looks like the past. When either assumption fails, shuffled cross-validation answers a question nobody asked.</p>
 <figure data-fig="splits"><figcaption><b>Three split designs.</b> Yellow is validated, grey is trained on, white is unused. K-fold rotates through shuffled rows. Group k-fold keeps all rows of one entity (a patient, a customer, a chemical scaffold) on the same side. A time-series split always trains on the past and validates on what came next.</figcaption></figure>
-<p>The bank-marketing data shows what is at stake. The file is sorted by date and the share of successful calls rose from 3% in the first fifth of the campaign to 32% in the last. Shuffled 5-fold cross-validation reports a ROC AUC of 0.80. Training on the past and testing on the future gives 0.57. Both numbers are correct. They answer different questions: “how well can the model fill gaps inside the period?” and “how well will it work next quarter?”. Only the second matters for a campaign that has not happened yet.</p>
+<p>The bank-marketing data show what is at stake. The file is sorted by date and the share of successful calls rose from 3% in the first fifth of the campaign to 32% in the last. Shuffled 5-fold cross-validation reports a ROC AUC of 0.80. Training on the past and testing on the future gives 0.57, little better than the 0.5 of guessing. Both numbers are correct. They answer different questions: “how well can the model fill gaps inside the period?” and “how well will it work next quarter?”. Only the second matters for a campaign that has not happened yet.</p>
 
 <h3>Intervals and comparisons</h3>
-<p>For a single test score, a bootstrap interval is cheap: resample the test rows with replacement a few thousand times and take the 2.5th and 97.5th percentile of the metric. To compare two models, score both on the same resample each time and look at the distribution of the difference. A quick sanity check for accuracy needs no code: the standard error of a proportion is √(p(1 − p)/n). With 143 test tumours and 92% accuracy that is 2.3 points, so two models that differ by one or two points on that test set have not been told apart.</p>
+<p class="plain">A score without a margin invites over-reading. Two cheap tools give the margin. One is a formula for percentages. The other is a trick that works for any score: pretend the test set is the whole world, draw new test sets from it many times, and see how much the score moves.</p>
+
+<div class="fx">
+ <h4>The margin of a percentage</h4>
+ <div class="eq">\T{se}{\mathrm{SE}} = \sqrt{\frac{\T{p}{p}\,(1 - \T{p}{p})}{\T{n}{n}}}</div>
+ <p class="say"><b>Read it as:</b> “the standard error of a share is the square root of the share times one minus the share, divided by the number of cases”.</p>
+ <dl>
+  <dt data-t="se">\mathrm{SE}</dt><dd><b>The standard error of the share:</b> how far the measured share typically lies from the true one. About 95 of 100 times the true value lies within two standard errors of the measured one.</dd>
+  <dt data-t="p">p</dt><dd><b>The measured share,</b> for example an accuracy, written as a number between 0 and 1.</dd>
+  <dt data-t="n">n</dt><dd><b>The number of test cases.</b> It stands below the fraction bar and under a root: to halve the margin you need four times as many cases.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> 143 test tumours, accuracy 92%. \(\mathrm{SE} = \sqrt{0.92 \cdot 0.08 / 143} = \sqrt{0.000515} = 0.023\), that is 2.3 points. Two models that differ by one or two points on that test set have not been told apart. With 1,430 tumours the margin would be 0.7 points.</p></div>
+</div>
+
+<div class="fx">
+ <h4>The bootstrap interval: a margin for any score</h4>
+ <div class="eq">\text{95\% interval} = \bigl[\; \T{lo}{q_{2.5\%}} \;,\; \T{hi}{q_{97.5\%}} \;\bigr] \;\; \text{of the} \;\; \T{B}{B} \;\; \text{resampled scores}</div>
+ <p class="say"><b>Read it as:</b> “draw the test rows again and again, calculate the score each time, and report the range that holds the middle 95% of these scores”.</p>
+ <dl>
+  <dt data-t="B">B</dt><dd><b>The number of resamples,</b> a few thousand. One resample is made by drawing rows from the test set at random, putting each one back after drawing, until there are as many rows as in the test set. Some rows appear twice or more, others not at all.</dd>
+  <dt data-t="lo">q_{2.5\%}</dt><dd><b>The 2.5th percentile:</b> the value below which 2.5% of the resampled scores lie.</dd>
+  <dt data-t="hi">q_{97.5\%}</dt><dd><b>The 97.5th percentile:</b> the value below which 97.5% of them lie. Between the two lies the middle 95%.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> On 226 test molecules the forest has an RMSE of 0.950. Resampling these molecules gives a 95% interval from 0.822 to 1.078. To compare two models, score both on the same resample each time and look at the differences: ridge minus forest lies between 0.139 and 0.391, and the forest is better in 100% of the resamples. That difference is real.</p></div>
+</div>
 
 <h3>Design choices</h3>
 <table class="t">
  <tr><th>Decision</th><th>Default</th><th>Change it when</th></tr>
  <tr><td>Number of folds</td><td>5; 10 on small data</td><td>Training is expensive: 3. Model is unstable or data tiny: repeated k-fold.</td></tr>
- <tr><td>Stratification</td><td>On for classification</td><td>Regression with a skewed target: stratify on binned target values.</td></tr>
+ <tr><td>Stratification (every fold keeps the mix of classes)</td><td>On for classification</td><td>Regression with a skewed target: stratify on binned target values.</td></tr>
  <tr><td>Shuffling</td><td>On, with a fixed seed</td><td>Never for data with a time order.</td></tr>
  <tr><td>Groups</td><td><code>GroupKFold</code> whenever rows share an entity</td><td>Patients, customers, devices, sites, molecules of one scaffold.</td></tr>
  <tr><td>Time</td><td><code>TimeSeriesSplit</code> or a rolling origin (unit 18)</td><td>Any forecast, and any data that drifts.</td></tr>

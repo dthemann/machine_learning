@@ -1,12 +1,38 @@
-<p class="lede">Every model family has a dial for flexibility. Turn it up and the model follows the training data more closely; past some point it follows the noise. Regularisation is a second dial that pulls the other way, and it is the most reused idea in machine learning.</p>
+<p class="lede">Every kind of model has a dial for flexibility. Turn it up and the model follows the training data more closely; beyond some point it follows their accidents. Regularisation is a second dial that pulls the other way, and it is the most reused idea in machine learning.</p>
 <ul class="goals">
  <li>Split expected error into bias, variance and noise, and say which one a change affects</li>
  <li>Explain what ridge and lasso penalties do to coefficients, and why lasso sets some to zero</li>
  <li>Choose a penalty strength by cross-validation, including the one-standard-error rule</li>
 </ul>
 
+<section class="start">
+ <h3>The idea in everyday terms</h3>
+ <p>Mark thirty dots on paper, each one a day: how warm it was and how many bikes were rented. Now describe the dots with one line. A ruler gives a straight line that misses the obvious bend: on very hot days fewer people cycle. A line drawn through every single dot zigzags wildly and claims absurd things between the dots. A sensible curve follows the trend and ignores the jitter.</p>
+ <p>These are the two ways a model can be wrong. Think of two archers. The first one's arrows land close together, but always left of the centre: a steady, repeated error. The second one's arrows are centred on average, but scattered all over the target. The first problem is called bias, the second variance. A rigid model is the first archer, an over-flexible model the second.</p>
+ <p>Regularisation is the cure for the second archer. It works like a weight limit for luggage: the model may still use every feature, but each one must be worth what it adds. The data are the daily bike rentals in Washington DC for 2012, 366 days.</p>
+ <div class="kw" data-terms="overfitting|underfitting|bias|variance|noise|regularisation|penalty|ridge|lasso"></div>
+</section>
+
 <h3>Flexibility has a price</h3>
-<p>A linear model becomes flexible when you give it powers of a feature: t, t², t³ and so on. A polynomial of degree 15 can bend through almost any thirty points. Whether those bends mean anything is a separate question, and the test data answers it.</p>
+<p class="plain">A straight line can be made bendable by a simple trick: give the model the temperature and, as extra columns, the temperature squared, cubed and so on. Each extra power allows one more bend. With enough powers the curve can pass through nearly any set of dots, whether or not the bends mean anything.</p>
+<p>The trick keeps the model linear in the sense of unit 3: it is still a base value plus weights times columns. The columns are now powers of one feature, called polynomial features.</p>
+
+<div class="fx">
+ <h4>A polynomial: a linear model that can bend</h4>
+ <div class="eq">\T{yh}{\hat y} = \T{b}{b} + \T{w}{w_1}\,\T{t}{t} + \T{w}{w_2}\,\T{t}{t}^{\T{pow}{2}} + \dots + \T{w}{w_d}\,\T{t}{t}^{\T{pow}{d}}</div>
+ <p class="say"><b>Read it as:</b> “the prediction is the base value, plus weight one times the temperature, plus weight two times the temperature squared, and so on up to the power d”.</p>
+ <dl>
+  <dt data-t="yh">\hat y</dt><dd><b>The predicted number of rentals</b> for a day.</dd>
+  <dt data-t="t">t</dt><dd><b>The feature,</b> here the temperature of the day in °C.</dd>
+  <dt data-t="pow">t^2,\; t^d</dt><dd><b>Powers of the feature.</b> \(t^2\) is \(t \cdot t\), and \(t^d\) is \(t\) multiplied by itself \(d\) times. They are calculated once and then treated as extra columns.</dd>
+  <dt data-t="w">w_1, \dots, w_d</dt><dd><b>The weights,</b> one per power. Training sets them by least squares.</dd>
+  <dt data-t="b">b</dt><dd><b>The intercept.</b></dd>
+  <dt>d</dt><dd><b>The degree:</b> the highest power used. This is the flexibility dial. Degree 1 is a straight line, degree 2 allows one bend, and a curve of degree 15 has enough freedom to pass close to every one of thirty points.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> A degree-2 model with \(b = 1000\), \(w_1 = 300\) and \(w_2 = -5\) predicts \(1000 + 300 \cdot 20 - 5 \cdot 400 = 5000\) rentals at 20 °C, \(1000 + 9000 - 4500 = 5500\) at 30 °C and \(1000 + 10500 - 6125 = 5375\) at 35 °C. The negative weight on \(t^2\) makes the curve flatten and turn down in the heat. The weights are made up for the arithmetic.</p></div>
+</div>
+
+<p>A polynomial of degree 15 can bend through almost any thirty points. Whether those bends mean anything is a separate question, and the test data answer it.</p>
 
 <section class="lab" data-lab="poly">
  <h4>Polynomial degree against thirty training days</h4>
@@ -15,10 +41,23 @@
 </section>
 
 <h3>Bias, variance and noise</h3>
-<p>Imagine repeating the experiment with a fresh training sample each time. At any input x, the predictions f̂(x) scatter around their average. The expected squared error of a prediction splits into three parts.</p>
-<pre class="f">E[(y − f̂(x))²]  =  (E f̂(x) − f(x))²  +  Var f̂(x)  +  σ²
-                        bias²              variance     noise</pre>
-<p><b>Bias</b> is the error of the average fit: the model family cannot express the true relationship f. <b>Variance</b> is how much the fit changes from sample to sample. <b>Noise</b> is the part of y that no function of x can predict; no model removes it. Flexibility lowers bias and raises variance, and the best model sits where their sum is smallest.</p>
+<p class="plain">Suppose you could repeat the whole study many times, each time with thirty different days. Each repetition gives a slightly different curve. If the curves agree with each other but all miss the truth in the same way, the model has bias. If they are right on average but differ wildly from one repetition to the next, it has variance. And some scatter in the data can never be predicted by anything: that is noise.</p>
+<p>Imagine repeating the experiment with a fresh training sample each time. At any temperature \(x\), the predictions \(\hat f(x)\) scatter around their average. The expected squared error of a prediction splits into exactly three parts.</p>
+
+<div class="fx">
+ <h4>The error of a prediction has three sources</h4>
+ <div class="eq">\T{err}{E\bigl[(y - \hat f(x))^2\bigr]} \;=\; \T{bias}{\bigl(E[\hat f(x)] - f(x)\bigr)^2} \;+\; \T{var}{\mathrm{Var}\bigl[\hat f(x)\bigr]} \;+\; \T{noise}{\sigma^2}</div>
+ <p class="say"><b>Read it as:</b> “the expected squared error equals the squared bias, plus the variance, plus the noise”.</p>
+ <dl>
+  <dt data-t="err">E\bigl[(y - \hat f(x))^2\bigr]</dt><dd><b>The expected squared error.</b> \(y\) is what really happens, \(\hat f(x)\) is what the fitted model predicts at the input \(x\), and \(E[\;]\) is the average over many repetitions of the whole study: new training sample, new fit, new day to predict.</dd>
+  <dt data-t="bias">\bigl(E[\hat f(x)] - f(x)\bigr)^2</dt><dd><b>The squared bias.</b> \(f(x)\) is the true average outcome at \(x\), which nobody knows. \(E[\hat f(x)]\) is the average of the model's predictions over all repetitions. Their difference is the error that remains even after averaging out the luck of the sample. It is large when the model is too rigid for the pattern.</dd>
+  <dt data-t="var">\mathrm{Var}\bigl[\hat f(x)\bigr]</dt><dd><b>The variance of the prediction:</b> how far the single predictions scatter around their own average, from one training sample to the next. It is large when the model follows the accidents of each sample.</dd>
+  <dt data-t="noise">\sigma^2</dt><dd><b>The noise,</b> written with the small Greek letter sigma, squared. It is the scatter of real outcomes around the true average: two days with the same temperature do not have the same number of rentals. No model can remove it.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> At 20 °C the true average is 5,000 rentals and single days scatter around it with a standard deviation of 1,000, so the noise is \(1000^2 = 1{,}000{,}000\). A straight-line model predicts 4,600 on average (bias −400, squared 160,000) and its predictions vary little between samples (standard deviation 150, variance 22,500). Total: \(160{,}000 + 22{,}500 + 1{,}000{,}000 = 1{,}182{,}500\), a typical miss of about 1,087. A degree-10 model predicts 4,990 on average (squared bias 100) but swings with every sample (standard deviation 900, variance 810,000). Total: 1,810,100, a typical miss of about 1,345. The flexible model has almost no bias and is still worse. The numbers are made up to show how the parts add.</p></div>
+</div>
+
+<p><b>Bias</b> is the error of the average fit: the model family cannot express the true relationship. <b>Variance</b> is how much the fit changes from sample to sample. <b>Noise</b> is the part of the target that nothing calculated from the features can predict. Flexibility lowers bias and raises variance, and the best model sits where their sum is smallest. This balance is the bias–variance trade-off.</p>
 
 <section class="lab" data-lab="bv">
  <h4>Forty training samples, forty fits</h4>
@@ -36,13 +75,49 @@
 </table>
 
 <h3>Ridge and lasso: a budget for the coefficients</h3>
-<p>Wild fits have large coefficients of alternating sign. Regularisation adds the size of the coefficients to the loss, so a large coefficient has to pay for itself with a real reduction in error.</p>
-<pre class="f">ridge        minimise  Σ<sub>i</sub> (y<sub>i</sub> − b − w·x<sub>i</sub>)²  +  α Σ<sub>j</sub> w<sub>j</sub>²          shrinks all coefficients smoothly
-lasso        minimise  (1/2n) Σ<sub>i</sub> (y<sub>i</sub> − b − w·x<sub>i</sub>)²  +  α Σ<sub>j</sub> |w<sub>j</sub>|     sets some coefficients exactly to zero
-elastic net  both penalties, mixed by l1_ratio</pre>
-<p>The penalty treats all coefficients alike, so the features must be standardised first; the intercept is not penalised. Ridge spreads weight across correlated features and never removes one. Lasso performs feature selection, but among correlated features it keeps one more or less arbitrarily. Elastic net is the compromise when features come in correlated groups.</p>
+<p class="plain">A curve that zigzags through every dot needs huge weights that nearly cancel each other. So one way to calm a model down is to make large weights expensive. The model then has to weigh two things against each other: fitting the data closely, and keeping its weights small. A weight may stay large only if it pays for itself with a real reduction in error.</p>
+<p>Wild fits have large coefficients of alternating sign. Regularisation adds the size of the coefficients to the loss. The two classic versions differ only in how they measure “size”.</p>
 
-<figure data-fig="geom"><figcaption><b>Why lasso produces zeros.</b> The ellipses are contours of equal training error around the least-squares solution. The penalised solution is the first point where a contour touches the blue budget region. The round ridge region is touched somewhere on its curve, with both coefficients non-zero. The lasso region has corners on the axes, and a contour usually hits a corner first, where one coefficient is exactly zero.</figcaption></figure>
+<div class="fx">
+ <h4>Ridge: pay for the squared weights</h4>
+ <div class="eq">\min_{b,\,w} \;\; \T{fit}{\sum_{i=1}^{n} (y_i - \hat y_i)^2} \;+\; \T{alpha}{\alpha} \T{pen}{\sum_{j=1}^{p} w_j^{\,2}}</div>
+ <p class="say"><b>Read it as:</b> “choose the weights so that the squared residuals, plus alpha times the sum of the squared weights, are as small as possible”.</p>
+ <dl>
+  <dt data-t="fit">\sum_{i=1}^{n} (y_i - \hat y_i)^2</dt><dd><b>The fit to the data:</b> the sum of squared residuals over the \(n\) training rows, exactly the least-squares quantity of unit 3.</dd>
+  <dt data-t="pen">\sum_{j=1}^{p} w_j^{\,2}</dt><dd><b>The size of the weights:</b> every weight squared, added up. The counter \(j\) runs over the \(p\) features, where the counter \(i\) ran over the rows. The intercept \(b\) is left out.</dd>
+  <dt data-t="alpha">\alpha</dt><dd><b>The penalty strength,</b> the Greek letter alpha. It is the exchange rate between the two terms and it is the dial you tune. At 0 the model is plain least squares. The larger it is, the more the weights are pulled towards zero.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Two settings of two weights are compared. Setting A fits tightly, squared residuals 100, with weights 10 and −9: weight size \(100 + 81 = 181\). Setting B fits a little worse, squared residuals 120, with weights 2 and 1: weight size \(4 + 1 = 5\). With \(\alpha = 0\), A wins: 100 against 120. With \(\alpha = 1\) the totals are \(100 + 181 = 281\) and \(120 + 5 = 125\), and B wins by a wide margin.</p></div>
+</div>
+
+<div class="fx">
+ <h4>Lasso: pay for the absolute weights</h4>
+ <div class="eq">\min_{b,\,w} \;\; \T{fit}{\frac{1}{2n} \sum_{i=1}^{n} (y_i - \hat y_i)^2} \;+\; \T{alpha}{\alpha} \T{pen}{\sum_{j=1}^{p} |w_j|}</div>
+ <p class="say"><b>Read it as:</b> “choose the weights so that half the average squared residual, plus alpha times the sum of the absolute weights, is as small as possible”.</p>
+ <dl>
+  <dt data-t="fit">\frac{1}{2n} \sum_{i=1}^{n} (y_i - \hat y_i)^2</dt><dd><b>The fit to the data</b> again. The factor \(\frac{1}{2n}\) turns the sum into half an average. It is a convention of the software and only changes which values of \(\alpha\) are sensible.</dd>
+  <dt data-t="pen">\sum_{j=1}^{p} |w_j|</dt><dd><b>The size of the weights, measured without squaring:</b> the absolute value of every weight, added up.</dd>
+  <dt data-t="alpha">\alpha</dt><dd><b>The penalty strength,</b> as for ridge.</dd>
+ </dl>
+ <div class="ex"><p><b>Why this small change produces exact zeros.</b> Look at what it saves to remove a small weight completely. Under lasso, shrinking a weight from 0.1 to 0 saves \(0.1\,\alpha\). Under ridge it saves only \(0.1^2\,\alpha = 0.01\,\alpha\), and the saving keeps shrinking as the weight gets smaller. Ridge loses interest in a weight once it is small, so weights become tiny and never zero. Lasso keeps pushing with the same force all the way, so a weight that does not earn its keep ends at exactly 0, and the feature drops out of the model. For a large weight of 3 it is the other way round: lasso charges \(3\,\alpha\), ridge \(9\,\alpha\).</p></div>
+</div>
+
+<div class="fx">
+ <h4>Elastic net: a mix of both penalties</h4>
+ <div class="eq">\T{alpha}{\alpha} \Bigl( \T{rho}{\rho} \T{l1}{\sum_{j} |w_j|} \;+\; \tfrac{1}{2}(1 - \T{rho}{\rho}) \T{l2}{\sum_{j} w_j^{\,2}} \Bigr)</div>
+ <p class="say"><b>Read it as:</b> “alpha times a blend of the lasso penalty and half the ridge penalty”. This term replaces the penalty in the lasso formula.</p>
+ <dl>
+  <dt data-t="alpha">\alpha</dt><dd><b>The overall penalty strength.</b></dd>
+  <dt data-t="rho">\rho</dt><dd><b>The mixing share,</b> the Greek letter rho, a number between 0 and 1. In scikit-learn it is called <code>l1_ratio</code>. At 1 the penalty is pure lasso, at 0 pure ridge.</dd>
+  <dt data-t="l1">\sum_j |w_j|</dt><dd><b>The lasso part:</b> it can set weights to zero.</dd>
+  <dt data-t="l2">\sum_j w_j^{\,2}</dt><dd><b>The ridge part:</b> it lets features that move together share the weight.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Weights 3 and −0.1, \(\alpha = 1\), \(\rho = 0.5\). Lasso part: \(3 + 0.1 = 3.1\). Ridge part: \(9 + 0.01 = 9.01\). Penalty: \(0.5 \cdot 3.1 + 0.5 \cdot 0.5 \cdot 9.01 = 1.55 + 2.25 = 3.80\).</p></div>
+</div>
+
+<p>The penalty treats all coefficients alike, so the features must be standardised first; otherwise a feature measured in small units would need a large weight and be punished for it. The intercept is not penalised. Ridge spreads weight across correlated features and never removes one. Lasso selects features, but among correlated features it keeps one more or less arbitrarily. Elastic net is the compromise when features come in correlated groups.</p>
+
+<figure data-fig="geom"><figcaption><b>Why lasso produces zeros, as a picture.</b> The ellipses are contours of equal training error around the least-squares solution. The penalised solution is the first point where a contour touches the blue budget region. The round ridge region is touched somewhere on its curve, with both coefficients non-zero. The lasso region has corners on the axes, and a contour usually hits a corner first, where one coefficient is exactly zero.</figcaption></figure>
 
 <section class="lab" data-lab="paths">
  <h4>Coefficient paths and the cross-validation curve</h4>
@@ -50,12 +125,27 @@ elastic net  both penalties, mixed by l1_ratio</pre>
  <p class="try"><b>Try</b> lasso and move the penalty to the right: coefficients reach zero one after another until only BMI and s5 are left. Compare the two marked penalties. The error at the one-standard-error choice lies inside the band of the minimum, with three fewer features.</p>
 </section>
 
-<p>On this dataset the penalties do not improve accuracy: in the code below least squares, ridge, lasso and elastic net all reach a 10-fold R² of about 0.46. With 442 patients and ten features there is little variance to remove. What lasso buys here is a shorter model: seven or eight features at the cross-validated minimum (the count depends on the folds, because the curve is flat there) and five under the one-standard-error rule. The picture changes when features outnumber what the data can support, as with the degree-15 polynomial, where the penalty cuts the test RMSE from 12,156 to 1,129.</p>
+<p>On this dataset the penalties do not improve accuracy: in the code below least squares, ridge, lasso and elastic net all reach a 10-fold R² of about 0.46. With 442 patients and ten features there is little variance to remove. What lasso buys here is a shorter model: seven or eight features at the cross-validated minimum (the count depends on the folds, because the curve is flat there) and five under the one-standard-error rule. The picture changes when the model has more freedom than the data can support, as with the degree-15 polynomial, where the penalty cuts the test RMSE from 12,156 to 1,129.</p>
 
 <h3>Tune it</h3>
+<p class="plain">How strong should the penalty be? Nobody can know in advance, so you try a range of strengths and compare them on held-back data. Because the comparison itself is a little noisy, a sensible habit is to prefer the simplest model among those that are not clearly worse than the best.</p>
+
+<div class="fx">
+ <h4>The one-standard-error rule</h4>
+ <div class="eq">\T{cv}{\mathrm{CV}(\alpha)} \;\le\; \T{best}{\mathrm{CV}(\alpha_{\text{best}})} + \T{se}{\mathrm{SE}}</div>
+ <p class="say"><b>Read it as:</b> “accept every penalty whose cross-validated error is at most the best error plus one standard error. Among the accepted ones, take the strongest penalty.”</p>
+ <dl>
+  <dt data-t="cv">\mathrm{CV}(\alpha)</dt><dd><b>The cross-validated error at penalty \(\alpha\):</b> the average error over the held-back parts of the training data (unit 6).</dd>
+  <dt data-t="best">\mathrm{CV}(\alpha_{\text{best}})</dt><dd><b>The lowest cross-validated error</b> found on the grid of penalties.</dd>
+  <dt data-t="se">\mathrm{SE}</dt><dd><b>The standard error of that lowest value:</b> how much it would wobble if the folds were drawn differently. A difference smaller than this cannot be told apart from luck.</dd>
+  <dt>\le</dt><dd><b>“Is at most.”</b></dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> The best penalty has a cross-validated error of 3,000 with a standard error of 100. Every penalty with an error up to 3,100 counts as “not measurably worse”. If the strongest of them uses five features where the best one uses eight, the rule picks the five-feature model. The numbers are made up; the lab above shows the real curve.</p></div>
+</div>
+
 <table class="t">
  <tr><th>Setting</th><th>What it does</th><th>How to search</th></tr>
- <tr><td><code>alpha</code></td><td>Penalty strength. Larger means smaller coefficients and a simpler model.</td><td>Logarithmic grid over four to six decades, chosen by cross-validation: <code>RidgeCV</code>, <code>LassoCV</code>.</td></tr>
+ <tr><td><code>alpha</code></td><td>Penalty strength. Larger means smaller coefficients and a simpler model.</td><td>A grid in which each value is ten times the previous one, over four to six such steps, chosen by cross-validation: <code>RidgeCV</code>, <code>LassoCV</code>.</td></tr>
  <tr><td><code>l1_ratio</code></td><td>Elastic-net mix: 1 is lasso, 0 is ridge.</td><td>A few values such as 0.2, 0.5, 0.8: <code>ElasticNetCV</code>.</td></tr>
  <tr><td>One-standard-error rule</td><td>Take the largest penalty whose CV error is within one standard error of the minimum.</td><td>From the stored CV path; gives the simplest model that is not measurably worse.</td></tr>
  <tr><td>Scaling</td><td>Makes the penalty fair across features.</td><td><code>StandardScaler</code> inside the pipeline, always.</td></tr>

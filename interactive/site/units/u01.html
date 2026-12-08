@@ -1,25 +1,68 @@
-<p class="lede">Machine learning fits a function to examples and is judged on examples it has not seen. This unit sets up the vocabulary and the workflow that every later unit reuses.</p>
+<p class="lede">Machine learning means letting a computer find a rule from examples, and judging the rule on examples it has not seen. This unit introduces the words and the working steps that every later unit uses.</p>
 <ul class="goals">
  <li>State a prediction problem as inputs, target, loss and model family</li>
  <li>Explain what the test set protects against, and read a gap between training and test scores</li>
  <li>Compare any model with a baseline before trusting its score</li>
 </ul>
 
-<h3>A model is a function chosen from a family</h3>
-<p>Supervised learning starts from <i>n</i> examples (x<sub>i</sub>, y<sub>i</sub>): a vector of features x and a target y. If y is a number the task is <b>regression</b>; if y is a category it is <b>classification</b>. You choose a family of functions F, for example all straight lines, all trees of depth three, or all networks of a given shape. A training algorithm then searches F for the member that fits the examples best under a loss L.</p>
-<pre class="f">f̂ = argmin<sub>f ∈ F</sub>  (1/n) Σ<sub>i</sub> L(y<sub>i</sub>, f(x<sub>i</sub>))  +  λ·Ω(f)
-        training error                penalty on complexity (unit 4)</pre>
-<p>Three things are yours to decide: the features, the family and the loss. The numbers the algorithm finds are <b>parameters</b>: a slope, a split threshold, a network weight. The numbers you set before training are <b>hyperparameters</b>: k in k-nearest neighbours, the depth of a tree, the strength λ of the penalty. Tuning means choosing hyperparameters, and it needs data the parameters were not fitted on.</p>
-<p>Unsupervised learning has no target. It looks for structure in x alone: groups (unit 16) or a few directions that carry most of the variation (unit 17).</p>
+<section class="start">
+ <h3>The idea in everyday terms</h3>
+ <p>Nobody learns to recognise a blackbird from a definition. You see a few dozen birds, somebody tells you which ones are blackbirds, and after a while you can name a bird you have never seen before. Machine learning works the same way. You give a computer many examples together with the right answers, and a procedure works out a rule that connects the two. The rule is called a model.</p>
+ <p>The catch is the same as at school. A pupil who has memorised last year's exam gets full marks on last year's exam and may still not understand the subject. The only fair test uses questions the pupil has not seen. For a model this means: a part of the examples is locked away before learning starts, and the model is judged on that part alone.</p>
+ <p>The data of this unit are 333 penguins of three species from the Palmer Archipelago in Antarctica. For each bird two measurements of the bill are known, its length and its depth. The task is to name the species from these two numbers.</p>
+ <div class="kw" data-terms="model|feature|target|training set|test set|loss|baseline|overfitting"></div>
+</section>
+
+<h3>A model is a rule chosen from a family of rules</h3>
+<p class="plain">You do not write the rule yourself. You decide what kind of rule is allowed, for example “a straight line” or “a short list of yes/no questions”. A learning procedure then tries out the rules of that kind and keeps the one that gets the known examples right most often.</p>
+<p>Learning from examples with known answers is called supervised learning. It starts from \(n\) examples. Each example has features, the known facts, written \(x\), and a target, the answer, written \(y\). If the target is a number, such as a price, the task is <b>regression</b>. If it is a category, such as a species, the task is <b>classification</b>.</p>
+<p>You choose a family of candidate rules: all straight lines, all trees of yes/no questions with at most three levels, or all networks of a given shape. A training algorithm then searches the family for the member that fits the examples best. “Best” needs a yardstick, and that yardstick is the loss: a number that says how wrong one prediction is.</p>
+
+<div class="fx">
+ <h4>What training does: pick the rule with the smallest average loss</h4>
+ <div class="eq">\T{fh}{\hat f} = \T{arg}{\arg\min_{f \in F}} \;\; \T{avg}{\frac{1}{n} \sum_{i=1}^{n}} \T{L}{L}\bigl(\T{y}{y_i},\, \T{fx}{f(x_i)}\bigr) \;+\; \T{lam}{\lambda}\, \T{om}{\Omega(f)}</div>
+ <p class="say"><b>Read it as:</b> “the learned rule is the one member of the family for which the average loss on the training examples, plus a penalty for being complicated, is smallest”.</p>
+ <dl>
+  <dt data-t="fh">\hat f</dt><dd><b>The learned rule</b>, the model, spoken “f hat”. The hat marks something that was worked out from data.</dd>
+  <dt data-t="arg">\arg\min_{f \in F}</dt><dd><b>“The one that makes what follows smallest.”</b> \(F\) is the family of candidate rules, and \(f \in F\) reads “f is one of the rules in F”. The procedure looks through the candidates and returns the winning rule itself. A plain \(\min\) would return the winning score.</dd>
+  <dt data-t="avg">\frac{1}{n} \sum_{i=1}^{n}</dt><dd><b>The average over the training examples.</b> Add up for example 1 to example \(n\), then divide by \(n\).</dd>
+  <dt data-t="L">L(\;,\;)</dt><dd><b>The loss</b> for one example: a number that is 0 when the prediction is right and grows the more wrong it is. Which loss to use is your decision. For species it can be “1 if wrong, 0 if right”; for prices the squared difference is common (unit 3).</dd>
+  <dt data-t="y">y_i</dt><dd><b>The known answer</b> of example \(i\).</dd>
+  <dt data-t="fx">f(x_i)</dt><dd><b>What the candidate rule answers</b> for the features \(x_i\) of example \(i\), spoken “f of x i”.</dd>
+  <dt data-t="lam">\lambda</dt><dd><b>The strength of the penalty</b>, the Greek letter lambda. You set it. At 0 only the fit to the examples counts.</dd>
+  <dt data-t="om">\Omega(f)</dt><dd><b>How complicated the rule is</b>, the Greek letter omega. A wiggly rule gets a large value, a simple one a small value. Unit 4 is about this term.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Two candidate rules are compared. Rule A is a straight line: average loss 0.30, complexity 1. Rule B is a wiggly curve: average loss 0.10, complexity 8. Without a penalty (\(\lambda = 0\)) B wins, 0.10 against 0.30. With \(\lambda = 0.05\) the totals are \(0.30 + 0.05 \cdot 1 = 0.35\) for A and \(0.10 + 0.05 \cdot 8 = 0.50\) for B, and A wins. The numbers are made up to show the arithmetic.</p></div>
+</div>
+
+<p>Three things are yours to decide: the features, the family and the loss. The numbers the algorithm finds are called <b>parameters</b>: the slope of a line, the cut-off value in a yes/no question, a weight in a network. The numbers you set before training are called <b>hyperparameters</b>: how many neighbours to ask in the method below, how many levels a tree may have, the strength \(\lambda\) of the penalty. Tuning means choosing hyperparameters, and it needs data that the parameters were not fitted on.</p>
+<p>Unsupervised learning has no target. It looks for structure in the features alone: groups of similar cases (unit 16), or a few directions that carry most of the variation (unit 17).</p>
 
 <h3>The score that matters is the one on unseen data</h3>
-<p>Driving the training error to zero is easy. A model that memorises its examples does it, and is useless on the next example. What you want is low expected loss on new data from the same source, E[L(y, f̂(x))]. That quantity cannot be computed, so it is estimated: part of the data is held out, the model never sees it during fitting, and the loss on it stands in for the future. The difference between the training score and the held-out score is the <b>generalisation gap</b>.</p>
+<p class="plain">Getting every training example right is easy: learn them by heart. A rule that does this is useless on the next case. What counts is how the rule does on cases it has never seen, so some of the data are set aside and used only for that check.</p>
+<p>What you want is a small loss on new data from the same source. Nobody has the new data yet, so this cannot be calculated. It is estimated instead: part of the data is held out, the model never sees it during fitting, and the loss on it stands in for the future. The held-out part is the test set. The difference between the score on the training data and the score on the test data is the <b>generalisation gap</b>.</p>
+
+<div class="fx">
+ <h4>What we want, and how the test set estimates it</h4>
+ <div class="eq">\T{E}{E}\bigl[\, \T{L}{L(y, \hat f(x))} \,\bigr] \;\approx\; \T{avg}{\frac{1}{n_{\text{test}}} \sum_{i \,\in\, \text{test}}} \T{L}{L\bigl(y_i, \hat f(x_i)\bigr)}</div>
+ <p class="say"><b>Read it as:</b> “the loss we can expect on a new case is about the average loss over the test cases”.</p>
+ <dl>
+  <dt data-t="E">E[\;\;]</dt><dd><b>The expected value:</b> the average you would get if you could try the model on endlessly many new cases. This is the quantity of interest, and it cannot be observed.</dd>
+  <dt data-t="L">L(y, \hat f(x))</dt><dd><b>The loss of the learned rule</b> on one case: how wrong its answer \(\hat f(x)\) is, compared with the truth \(y\).</dd>
+  <dt>\approx</dt><dd><b>“Is about equal to.”</b> The right-hand side is an estimate. It would come out a little different with different test cases.</dd>
+  <dt data-t="avg">\frac{1}{n_{\text{test}}} \sum_{i \in \text{test}}</dt><dd><b>The average over the test cases only.</b> \(n_{\text{test}}\) is how many there are. “\(i \in \text{test}\)” restricts the sum to rows that were held out.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> The loss is “1 if the species is wrong, 0 if right”. The model with \(k = 7\) from the code below gets 81 of the 84 test birds right and 3 wrong. Average loss: \(3 / 84 = 0.036\). Its share of correct answers, the accuracy, is \(81 / 84 = 0.964\). On its 249 training birds the accuracy is 0.972. The gap between 0.972 and 0.964 is less than one point: this model has learned the pattern without memorising single birds.</p></div>
+</div>
+
 <table class="t">
  <tr><th>Reading</th><th>Training score</th><th>Test score</th><th>What it means</th></tr>
- <tr><td>Underfitting</td><td>poor</td><td>poor</td><td>The family is too rigid to follow the pattern. More data will not help; a more flexible model or better features will.</td></tr>
- <tr><td>Overfitting</td><td>excellent</td><td>clearly worse</td><td>The family is flexible enough to fit noise. Constrain it, or give it more data.</td></tr>
+ <tr><td>Underfitting</td><td>poor</td><td>poor</td><td>The family of rules is too rigid to follow the pattern. More data will not help; a more flexible model or better features will.</td></tr>
+ <tr><td>Overfitting</td><td>excellent</td><td>clearly worse</td><td>The family is flexible enough to fit the accidents of the sample, the noise. Hold it back, or give it more data.</td></tr>
  <tr><td>Good fit</td><td>good</td><td>close to training</td><td>The model follows the pattern and little else.</td></tr>
 </table>
+
+<p>The lab below uses the simplest model of the course, k-nearest neighbours. To name the species of a bird, it looks up the \(k\) training birds with the most similar bill measurements and answers with the species most of them have. Unit 7 treats it in full. Here it serves as a model with a single dial.</p>
 
 <section class="lab" data-lab="flex">
  <h4>One dial from underfitting to overfitting</h4>
@@ -27,9 +70,10 @@
  <p class="try"><b>Try</b> k = 1: every training bird is its own neighbour, so training error is zero and islands appear around single birds. Then push k past 100 and watch the Chinstrap region vanish. The lower chart shows where the two error curves part.</p>
 </section>
 
-<p>The pattern in the lower chart recurs in every unit: as flexibility grows, training error keeps falling while test error falls, flattens and rises again. Each model family has its own dial for flexibility, and tuning is the search for the bottom of the test curve without using the test set to find it.</p>
+<p>The pattern in the lower chart recurs in every unit. As a model is made more flexible, its training error keeps falling. Its test error falls at first, then flattens, then rises again. Each model family has its own dial for flexibility, and tuning is the search for the lowest point of the test curve without using the test set to find it.</p>
 
 <h3>The workflow, and which data each step may touch</h3>
+<p class="plain">A project runs through the same six steps every time. The one rule that must not be broken is about who may see what: the test data stay locked away until every decision has been made.</p>
 <figure class="fig dia">
 <svg viewBox="0 0 982 214" role="img" aria-label="Six workflow steps from framing to monitoring, each connected to the only part of the data it is allowed to use">
  <defs><marker id="ar1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="currentColor"/></marker></defs>
@@ -53,10 +97,25 @@
 </svg>
 <figcaption><b>Each step is tied to one part of the data.</b> Steps 3 and 4 repeat many times, which is why they need their own validation data. The test data is touched once, after every choice has been made.</figcaption>
 </figure>
-<p>Two rules follow from the picture. First, everything that is fitted, including scalers, imputers and feature selection, is fitted on training data only (unit 2). Second, the test set is used once. Each time you look at a test score and then change the model, a little information about the test set flows into your choices, and the score stops being an estimate of the future.</p>
+<p>Two rules follow from the picture. First, everything that is fitted is fitted on training data only. That includes the helper steps that rescale columns or fill gaps (unit 2). Second, the test set is used once. Each time you look at a test score and then change the model, a little information about the test set flows into your choices, and the score stops being an estimate of the future.</p>
 
 <h3>Baselines, and the noise in a single split</h3>
-<p>A score means little alone. In the penguin data the most frequent species is Adelie, so a model that always answers Adelie is right on 44% of the test birds. For regression the baseline is the mean or median of the training target; for a forecast it is the last observed value (unit 18). A model has earned its complexity when it beats the baseline by more than the noise of the estimate, and that noise is larger than most people expect.</p>
+<p class="plain">A score of 96% sounds good, but compared with what? Always compare with the dumbest method you can think of. And keep in mind that the score would have come out differently if other birds had landed in the test set.</p>
+<p>A score means little alone. In the penguin data the most frequent species is Adelie, so a model that always answers Adelie is right on 44% of the test birds. Such a deliberately simple method is called a baseline. For regression the baseline is the mean or median of the training target; for a forecast it is the last observed value (unit 18).</p>
+
+<div class="fx">
+ <h4>Accuracy, and the baseline it has to beat</h4>
+ <div class="eq">\text{accuracy} = \frac{\T{ok}{\text{number of correct predictions}}}{\T{n}{\text{number of predictions}}}</div>
+ <p class="say"><b>Read it as:</b> “the share of predictions that are right”.</p>
+ <dl>
+  <dt data-t="ok" data-text>correct predictions</dt><dd><b>The cases where the model's answer equals the known answer.</b></dd>
+  <dt data-t="n" data-text>predictions</dt><dd><b>All cases that were scored</b>, here the 84 test birds.</dd>
+  <dt data-text>error rate</dt><dd><b>One minus the accuracy:</b> the share of predictions that are wrong.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> 37 of the 84 test birds are Adelie penguins. The baseline “always answer Adelie” is right 37 times: \(37 / 84 = 0.44\). The \(k = 7\) model is right 81 times: \(81 / 84 = 0.964\). It turns 47 wrong answers of the baseline into 3.</p></div>
+</div>
+
+<p>A model has earned its complexity when it beats the baseline by more than the noise of the estimate. That noise is larger than most people expect, as the next lab shows.</p>
 
 <section class="lab" data-lab="resplit">
  <h4>The same model, three hundred different test sets</h4>

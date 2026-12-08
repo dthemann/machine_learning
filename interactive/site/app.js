@@ -238,11 +238,14 @@ const quiz = (el, id, qs) => {
 const home = document.getElementById('home'), unitEl = document.getElementById('unit'), barEl = document.getElementById('bar');
 const scripts = {}; const loadScript = src => scripts[src] || (scripts[src] = new Promise((res, rej) => { const s = $('script', { src }); s.onload = res; s.onerror = () => rej(new Error('could not load ' + src)); document.head.append(s); }));
 const textOf = {}; const loadText = u => textOf[u] || (textOf[u] = fetch(u).then(r => { if (!r.ok) throw new Error(`${u}: HTTP ${r.status}`); return r.text(); }));
+const loadCSS = href => scripts[href] || (scripts[href] = new Promise((res, rej) => { const l = $('link', { rel: 'stylesheet', href }); l.onload = res; l.onerror = () => rej(new Error('could not load ' + href)); document.head.append(l); }));
+C.loadScript = loadScript; C.loadText = loadText; C.loadCSS = loadCSS;
 let current = null;
 function bar() {
   const u = current && C.UNITS.find(x => x.id === current), i = u ? C.UNITS.indexOf(u) : -1, d = C.done().length, n = C.UNITS.length;
   const nv = (j, sym, lab) => $('a', { class: 'nv', href: j >= 0 && j < n ? '#unit-' + C.UNITS[j].id : '#top', 'aria-label': lab, 'aria-disabled': String(!(j >= 0 && j < n)), text: sym });
   barEl.replaceChildren($('div', { class: 'wrap' }, $('a', { class: 'brand', href: '#top', text: 'Machine Learning Course' }), u ? $('span', { class: 'here', text: `Part ${'I II III IV V'.split(' ')[u.part]} · Unit ${+u.id} of ${n}` }) : null, $('span', { class: 'sp' }),
+    $('a', { class: 'lk', href: '#notation', text: 'Formulas', 'aria-current': current === 'notation' ? 'page' : null }), $('a', { class: 'lk', href: '#glossary', text: 'Glossary', 'aria-current': current === 'glossary' ? 'page' : null }),
     $('span', { class: 'prog' }, $('span', { class: 'pb' }, $('i', { style: `width:${d / n * 100}%` })), `${d}/${n} done`), u ? nv(i - 1, '←', 'Previous unit') : null, u ? nv(i + 1, '→', 'Next unit') : null, u ? $('a', { class: 'nv', href: '#index', 'aria-label': 'All units', text: '☰' }) : null));
 }
 const fail = (el, what, e) => { console.error(what, e); el.append($('div', { class: 'err', text: `${what} could not start (${e.message}). Reload the page to try again.` })); };
@@ -251,10 +254,11 @@ async function showUnit(id, keep) {
   home.hidden = true; unitEl.hidden = false; if (!keep) { unitEl.replaceChildren($('div', { class: 'wrap load', text: `Loading unit ${+id}…` })); window.scrollTo(0, 0); }
   if (+id > C.READY) { unitEl.replaceChildren($('div', { class: 'wrap load' }, `Unit ${+id}, “${u.t}”, is still being written. Units 1 to ${C.READY} are ready. `, $('a', { href: '#index', text: 'Back to all units' }))); return; }
   let html, code;
-  try { [html, code] = await Promise.all([loadText(`units/u${id}.html`), getJSON(`code/u${id}.json`).catch(() => ({ cells: [] })), loadScript(`units/u${id}.js`)]); }
+  try { [html, code] = await Promise.all([loadText(`units/u${id}.html`), getJSON(`code/u${id}.json`).catch(() => ({ cells: [] })), loadScript(`units/u${id}.js`), C.explainReady()]); }
   catch (e) { unitEl.replaceChildren($('div', { class: 'wrap load' }, `Unit ${+id} could not be loaded (${e.message}). Check the connection and reload.`)); return; }
   if (current !== id) return;
   const def = C.defs[id] || {}, body = $('div', { class: 'wrap ub', html });
+  C.explain(body, +id + '.');            // formula cards, inline maths, glossary pop-ups (explain.js)
   const lede = body.querySelector(':scope > .lede'), goals = body.querySelector(':scope > .goals');
   const head = $('header', { class: 'uh' }, $('div', { class: 'wrap g' }, $('div', null, $('div', { class: 'eyebrow' }, $('span', { class: 'no', text: 'UNIT ' + id }), `Part ${'I II III IV V'.split(' ')[u.part]} · ${C.PARTS[u.part]}`), $('h1', { text: u.t }), lede, $('div', { class: 'meta' }, $('span', { text: `about ${u.min} min` }), ...u.data.split(' · ').map(d => $('span', { text: 'data: ' + d })))), $('div', null, $('p', { class: 'gt', text: 'After this unit you can' }), goals)));
   unitEl.replaceChildren(head, body);
@@ -273,10 +277,13 @@ async function showUnit(id, keep) {
   const link = (j, lab) => j >= 0 && j < C.UNITS.length ? $('a', { href: '#unit-' + C.UNITS[j].id }, $('small', { text: lab }), `${+C.UNITS[j].id}. ${C.UNITS[j].t}`) : $('a', { href: '#index' }, $('small', { text: lab }), 'All units');
   body.append($('label', { class: 'done chk', for: 'donecb' }, cb, $('span', { text: 'Mark this unit as complete' })), $('nav', { class: 'unav', 'aria-label': 'Units' }, link(i - 1, '← Previous'), link(i + 1, 'Next →')));
   if (keep) window.scrollTo(0, sy);
+  else if (C.jump) { const t = body.querySelector('#' + C.jump); if (t) t.scrollIntoView(); }
+  C.jump = null;
 }
 function route(keep) {
   const h = location.hash.slice(1), m = /^unit-(\d\d)$/.exec(h);
   if (m && C.UNITS.some(u => u.id === m[1])) return showUnit(m[1], keep === true);
+  if (h === 'notation' || h === 'glossary') { const sy = window.scrollY; current = h; bar(); home.hidden = true; unitEl.hidden = false; if (keep !== true) { unitEl.replaceChildren($('div', { class: 'wrap load', text: 'Loading…' })); window.scrollTo(0, 0); } return C.page(h, unitEl).then(() => { if (keep === true) window.scrollTo(0, sy); }); }
   current = null; bar(); unitEl.hidden = true; unitEl.replaceChildren(); home.hidden = false; if (C.home) C.home();
   const t = h && document.getElementById(h); if (t && keep !== true) t.scrollIntoView(); else if (keep !== true) window.scrollTo(0, 0);
 }
