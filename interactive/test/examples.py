@@ -62,6 +62,62 @@ folds = np.array([0.952, 0.886, 0.905, 0.757, 0.774]); close(folds.mean(), 0.855
 close(math.sqrt(5), 2.24); close(folds.std(ddof=1) / math.sqrt(5), 0.038, 3); close(folds.max() - folds.min(), 0.195, 3)
 close(0.92 * 0.08 / 143, 0.000515, 6); close(math.sqrt(0.92 * 0.08 / 143), 0.023, 3); close(100 * math.sqrt(0.92 * 0.08 / 1430), 0.7, 1); close(4 / 5, 0.8)
 
+# ---------- unit 7: k-nearest neighbours ----------
+close((2 + 3 + 7) / 3, 4); close((2 * 2 + 1 * 3 + 0.5 * 7) / (2 + 1 + 0.5), 3)                      # plain and distance-weighted average
+va, vb, vc = np.array([1, 2]), np.array([4, 6]), np.array([2, 4])
+close(np.linalg.norm(va - vb), 5); close(np.abs(va - vb).sum(), 7); assert va @ vb == 16
+close(np.linalg.norm(va), 2.24); close(np.linalg.norm(vb), 7.21); close(va @ vb / (np.linalg.norm(va) * np.linalg.norm(vb)), 0.992, 3)
+close(1 - va @ vb / (np.linalg.norm(va) * np.linalg.norm(vb)), 0.008, 3); close(1 - va @ vc / (np.linalg.norm(va) * np.linalg.norm(vc)), 0, 6)
+close(0.1 ** (1 / 2), 0.32); close(0.1 ** (1 / 10), 0.79); close(0.1 ** (1 / 100), 0.98)             # curse of dimensionality
+
+# ---------- unit 8: naive Bayes and discriminant analysis ----------
+close(0.6 * 0.2, 0.12); close(0.05 * 0.8, 0.04); close(0.12 / (0.12 + 0.04), 0.75); close(12 / 16, 0.75)     # Bayes' rule
+N = lambda v, m, s: math.exp(-(v - m) ** 2 / (2 * s * s)) / (s * math.sqrt(2 * math.pi))
+close(N(39, 38.75, 2.42), 0.164, 3); close(N(44, 38.75, 2.42), 0.016, 3); close((44 - 38.75) / 2.42, 2.2, 1); close(N(44, 38.75, 2.42) / N(39, 38.75, 2.42), 0.1, 1)
+fitL = [N(44, 38.75, 2.42), N(44, 48.87, 3.34), N(44, 47.64, 3.11)]; fitD = [N(17.5, 18.35, 1.18), N(17.5, 18.46, 1.13), N(17.5, 15.05, 0.97)]
+for got, shown in zip(fitL + fitD, (0.0157, 0.0413, 0.0647, 0.261, 0.246, 0.0169)): close(got, shown, 3 if shown > 0.1 else 4)
+prod = [a * b for a, b in zip(fitL, fitD)]
+for got, shown in zip(prod, (0.0041, 0.0102, 0.0011)): close(got, shown, 4)
+post = np.array(prod) * np.array([0.438, 0.205, 0.357])
+for got, shown in zip(post, (0.0018, 0.0021, 0.0004)): close(got, shown, 4)
+close(post.sum(), 0.0043, 4)
+for got, shown in zip(post / post.sum(), (0.42, 0.49, 0.09)): close(got, shown)
+assert 2 * 2 * 30 == 120 and 2 * 30 + 30 * 31 // 2 == 525 and 2 * (30 + 30 * 31 // 2) == 990                 # numbers to estimate
+close(math.log(0.134 / 0.866), -1.87); close(-1.87 + 5.5 + 5.4, 9.03); close(1 / (1 + math.exp(-9.03)), 0.9999, 4); close(1 / (1 + math.exp(-5.03)), 0.99)
+close(31 / 18446, 0.00168, 5); close(1 / 53446, 0.0000187, 7); close(math.log(0.00168 / 0.0000187), 4.5, 1)
+
+# ---------- unit 9: support vector machines ----------
+w9, b9 = np.array([2, -1]), -1; f9 = lambda pt: w9 @ np.array(pt) + b9
+assert f9((3, 1)) == 4 and f9((0.5, 1)) == -1 and f9((1, 0.5)) == 0.5 and w9 @ w9 == 5
+close(2 / math.sqrt(5), 0.89); hinge = [max(0, 1 - v) for v in (2.5, 0.4, -0.5)]
+for got, shown in zip(hinge, (0, 0.6, 1.5)): close(got, shown)
+close(sum(hinge), 2.1); close(2.5 + 2.1, 4.6); close(2.5 + 0.1 * 2.1, 2.71)
+close(math.exp(-0.5), 0.61); close(math.exp(-2), 0.14); close(math.exp(-4.5), 0.011, 3); close(math.exp(-5), 0.007, 3); close(0.61 - 0.14, 0.47); close(1 / 30, 0.033, 3)
+
+# ---------- unit 10: decision trees ----------
+gini = lambda counts: 1 - sum((c / sum(counts)) ** 2 for c in counts); ent = lambda counts: -sum(c / sum(counts) * math.log2(c / sum(counts)) for c in counts if c)
+root = (109, 51, 89); assert sum(root) == 249
+for got, shown in zip([c / 249 for c in root], (0.438, 0.205, 0.357)): close(got, shown, 3)
+close(1 - gini(root), 0.361, 3); close(gini(root), 0.639, 3); close(gini((50, 0, 0)), 0); close(gini((1, 1)), 0.5); close(gini((1, 1, 1)), 0.67)
+close(ent((1, 1)), 1); close(ent(root), 1.52); close(ent((1, 1, 1)), 1.58); close(math.log2(0.438), -1.19); close(math.log2(0.205), -2.29); close(math.log2(0.357), -1.49)
+left, right = (107, 48, 1), (2, 3, 88); assert sum(left) == 156 and sum(right) == 93
+close(gini(left), 0.435, 3); close(gini(right), 0.103, 3); close(156 / 249 * gini(left), 0.272, 3); close(93 / 249 * gini(right), 0.039, 3)
+close(gini(root) - 156 / 249 * gini(left) - 93 / 249 * gini(right), 0.328, 3)
+close(0.230 + 0.00083 * 168, 0.369, 3); close(0.280 + 0.00083 * 20, 0.297, 3)                                   # cost-complexity
+
+# ---------- unit 11: random forests ----------
+close(0.9 ** 10, 0.349, 3); close(1 - 0.9 ** 10, 0.651, 3); close(1 - (1 - 1 / 1128) ** 1128, 0.632, 3)       # share of rows in a bootstrap sample
+close(np.mean([-2.1, -1.8, -2.6, -2.0, -2.5]), -2.2); close(np.mean([0.9, 0.2, 0.7]), 0.6)
+close(0.6 + 0.4 / 10, 0.64); close(0.6 + 0.4 / 300, 0.601, 3); close(0.3 + 0.7 / 300, 0.302, 3); close(0.37 * 300, 111, 0)
+close(1 * 0.20 + 0.3 * 0.10, 0.23); close(0.7 * 0.05, 0.035, 3); close(0.23 / 0.265, 0.87); close(0.035 / 0.265, 0.13); close(0.833 - 0.051, 0.782, 3)
+close(abs(1207 - 1198) / 1198 * 100, 0.8, 1)                                                                    # the ox of 1906: middle guess against true weight, in per cent
+
+# ---------- unit 12: gradient boosting ----------
+F0 = 4500; F1 = F0 + 0.1 * 400; F2 = F1 + 0.1 * 380; assert (5000 - F0, F1, 5000 - F1, F2) == (500, 4540, 460, 4578)
+close(4500 + 0.1 * (400 + 380 + 350), 4613, 0); close(1 - 0.3, 0.7); close(0 - 0.3, -0.3)
+res = np.array([10, 20, 30, 40]); G, H = -res.sum(), len(res)                      # squared error: slope = -(residual), curvature = 1
+close(-G / (H + 0), 25); close(-G / (H + 1), 20); close(-G / (H + 10), 7.1, 1); assert 13209 + 3303 + 4128 == 20640
+
 # ---------- page "How to read the formulas" ----------
 v = np.array([4, 7, 1, 8, 5]); assert v[:3].sum() == 12 and v.sum() == 25 and v.mean() == 5
 close(np.var([2, 4, 9]), 8.7, 1); assert 2 * 4 * 9 == 72 and 4 * 30 + 0.5 * 100 == 170 and math.hypot(3, 4) == 5

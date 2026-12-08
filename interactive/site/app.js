@@ -258,7 +258,7 @@ async function showUnit(id, keep) {
   catch (e) { unitEl.replaceChildren($('div', { class: 'wrap load' }, `Unit ${+id} could not be loaded (${e.message}). Check the connection and reload.`)); return; }
   if (current !== id) return;
   const def = C.defs[id] || {}, body = $('div', { class: 'wrap ub', html });
-  C.explain(body, +id + '.');            // formula cards, inline maths, glossary pop-ups (explain.js)
+  C.explain(body, +id + '.', id);        // formula cards, inline maths, glossary pop-ups (explain.js)
   const lede = body.querySelector(':scope > .lede'), goals = body.querySelector(':scope > .goals');
   const head = $('header', { class: 'uh' }, $('div', { class: 'wrap g' }, $('div', null, $('div', { class: 'eyebrow' }, $('span', { class: 'no', text: 'UNIT ' + id }), `Part ${'I II III IV V'.split(' ')[u.part]} · ${C.PARTS[u.part]}`), $('h1', { text: u.t }), lede, $('div', { class: 'meta' }, $('span', { text: `about ${u.min} min` }), ...u.data.split(' · ').map(d => $('span', { text: 'data: ' + d })))), $('div', null, $('p', { class: 'gt', text: 'After this unit you can' }), goals)));
   unitEl.replaceChildren(head, body);

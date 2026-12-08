@@ -59,9 +59,9 @@ function cards(root, prefix) {
 let G = [], byTerm = new Map(), matcher = null, groupOf = [];
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function buildGlossary() {
-  G = (C.GLOSS || []).map(([term, def, unit, pattern, basic], i) => {
+  G = (C.GLOSS || []).map(([term, def, unit, pattern, basic, only], i) => {
     const pat = pattern || reEsc(term).replace(/[ -]/g, '[ -]') + '(?:s|es)?';
-    return { i, term, def, unit, pat, basic: !!basic };
+    return { i, term, def, unit, pat, basic: !!basic, only: only || null };      // only: units in which the word is underlined (for words with a second everyday meaning)
   });
   byTerm = new Map(G.map(g => [g.term.toLowerCase(), g]));
   // one capturing group per entry, longest pattern first, so the group that matched names the entry (patterns must not capture)
@@ -69,7 +69,7 @@ function buildGlossary() {
   matcher = G.length ? new RegExp('(?<![\\p{L}\\p{N}-])(?:' + groupOf.map(g => '(' + g.pat + ')').join('|') + ')(?![\\p{L}\\p{N}])', 'giu') : null;
 }
 const SKIP = '.lab, .code, .quiz, .fx, .katex, .kw, .gl, .lede, .goals, .read, .fxh, .tag, .gloss, a, code, pre, h1, h2, h3, h4, dt, th, button, summary, textarea, select';
-function linkGlossary(root) {
+function linkGlossary(root, unit) {
   if (!matcher) return;
   const section = new Map(); let s = 0; for (const child of root.children) { if (child.tagName === 'H3') s++; section.set(child, s); }
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => n.nodeValue.trim().length > 2 && n.parentElement.closest('p, li, td, dd, figcaption') && !n.parentElement.closest(SKIP) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT });
@@ -82,7 +82,7 @@ function linkGlossary(root) {
     matcher.lastIndex = 0;
     for (let m; (m = matcher.exec(text));) {
       const g = groupOf[m.findIndex((x, k) => k > 0 && x !== undefined) - 1]; if (!g) continue;
-      if (seen.has(g.i) || (g.basic && seenUnit.has(g.i))) continue;
+      if (seen.has(g.i) || (g.basic && seenUnit.has(g.i)) || (g.only && !g.only.includes(unit))) continue;
       seen.add(g.i); seenUnit.add(g.i);
       frag = frag || document.createDocumentFragment();
       if (m.index > last) frag.append(text.slice(last, m.index));
@@ -114,7 +114,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') hidePop(); e
 window.addEventListener('hashchange', hidePop);
 
 /* ---------- applied to every unit text ---------- */
-C.explain = (root, prefix) => {
+C.explain = (root, prefix, unit) => {
   for (const kw of root.querySelectorAll('.kw[data-terms]')) {
     const dl = $('dl');
     for (const name of kw.dataset.terms.split('|')) { const g = byTerm.get(name.trim().toLowerCase()); if (g) dl.append($('dt', { text: g.term }), $('dd', { html: g.def })); else { console.error('Glossary entry missing: ' + name); dl.append($('dt', { text: name }), $('dd', { class: 'err', text: 'glossary entry missing' })); } }
@@ -125,7 +125,7 @@ C.explain = (root, prefix) => {
     st.append($('p', { class: 'help' }, 'Stuck on a symbol? Read ', $('a', { href: '#notation', text: 'how to read the formulas' }), '. Stuck on a word? Point at any dotted word, or open the ', $('a', { href: '#glossary', text: 'glossary' }), '. ', btn));
   }
   for (const p of root.querySelectorAll('.plain')) p.prepend($('span', { class: 'pl', text: p.dataset.label || 'In plain words' }));
-  cards(root, prefix); inlineMaths(root); linkGlossary(root);
+  cards(root, prefix); inlineMaths(root); linkGlossary(root, unit);
 };
 
 /* ---------- small demos on the reference pages ---------- */

@@ -1,16 +1,63 @@
-<p class="lede">A decision tree asks a sequence of yes/no questions about single features. It needs no scaling, handles mixed data, and its small versions can be read like a flowchart. Its weakness, instability, is the reason the next two units exist.</p>
+<p class="lede">A decision tree asks a sequence of yes/no questions, each about a single feature. It needs no scaling, copes with mixed kinds of data, and its small versions can be read like a flowchart. Its weakness is that small changes in the data produce a very different tree, and that weakness is the reason the next two units exist.</p>
 <ul class="goals">
  <li>Explain how a tree chooses a split with Gini impurity or entropy</li>
  <li>Control tree size with depth, leaf size and cost-complexity pruning</li>
  <li>Name what trees do well and where a single tree fails</li>
 </ul>
 
-<h3>One question at a time</h3>
-<p>A tree divides the feature space into boxes. It starts with all training rows in one node, searches every feature and every threshold for the split that makes the two child nodes as pure as possible, and repeats the search inside each child. A new row is passed down the questions until it reaches a leaf; the prediction is the majority class of the training rows in that leaf, or their mean for regression.</p>
-<pre class="f">Gini impurity   G = 1 − Σ<sub>k</sub> p<sub>k</sub>²          entropy   H = − Σ<sub>k</sub> p<sub>k</sub> log<sub>2</sub> p<sub>k</sub>
+<section class="start">
+ <h3>The idea in everyday terms</h3>
+ <p>In the game of twenty questions you find out what somebody is thinking of by asking yes/no questions. A good player does not start with “is it a zebra?”. A good first question cuts the possibilities into two large and clearly different groups: “is it alive?”. A decision tree plays this game with data. Its questions have the form “is the flipper longer than 207 mm?”, and it picks each question so that the two groups it creates are as unmixed as possible. Then it asks the next question inside each group.</p>
+ <p>The result is a flowchart that anyone can follow with a finger: start at the top, answer the questions, and read the verdict at the end of the path. The danger is in asking too many questions. With enough of them every training case ends up in a group of its own, and the tree has memorised its examples. Much of this unit is about when to stop. The data are the penguins and 7,043 customers of a telecom company, of whom about one in four cancelled the contract (“churned”).</p>
+ <div class="kw" data-terms="decision tree|split|node|leaf|depth|impurity|pruning|greedy"></div>
+</section>
 
-gain of a split = impurity(parent) − (n<sub>left</sub>/n)·impurity(left) − (n<sub>right</sub>/n)·impurity(right)</pre>
-<p>p<sub>k</sub> is the share of class k in the node. Both measures are zero for a pure node and largest when the classes are evenly mixed. The tree takes the split with the largest gain, and it is <b>greedy</b>: it never reconsiders an earlier split. For regression the impurity is the variance of the target in the node.</p>
+<h3>One question at a time</h3>
+<p class="plain">The tree starts with all training cases in one heap. It tries every possible question, for every feature and every cut-off value, and keeps the question that sorts the heap best into two purer heaps. Then it does the same inside each of the two heaps, and so on. To judge a new case, follow the questions down to the last heap and take the answer most common there.</p>
+<p>A tree divides the space of the features into boxes. It starts with all training rows in one node, the root. It searches every feature and every threshold for the split that makes the two child nodes as pure as possible, and repeats the search inside each child. A new row is passed down the questions until it reaches a leaf. The prediction is the majority class of the training rows in that leaf, or their mean when the target is a number. To choose a split the tree needs a number that says how mixed a node is.</p>
+
+<div class="fx">
+ <h4>Gini impurity: how mixed is a group?</h4>
+ <div class="eq">\T{G}{G} = 1 - \T{sum}{\sum_{k=1}^{K}} \T{p}{p_k}^{\T{sq}{2}}</div>
+ <p class="say"><b>Read it as:</b> “one minus the sum of the squared class shares”.</p>
+ <dl>
+  <dt data-t="G">G</dt><dd><b>The Gini impurity of a node.</b> It is 0 when the node contains a single class. It is largest when all classes are equally common: 0.5 for two classes, 0.67 for three.</dd>
+  <dt data-t="p">p_k</dt><dd><b>The share of class \(k\) among the rows of the node,</b> a number between 0 and 1.</dd>
+  <dt data-t="sq">(\;)^2</dt><dd><b>Squared.</b> \(p_k^2\) is the chance that two rows picked at random from the node both belong to class \(k\).</dd>
+  <dt data-t="sum">\sum_{k=1}^{K}</dt><dd><b>Add up over all \(K\) classes.</b> The sum is the chance that two randomly picked rows have the same class, whichever it is. One minus that is the chance that they differ. So the Gini impurity is the probability that two rows drawn from the node belong to different classes.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> The 249 training penguins are 109 Adelie, 51 Chinstrap and 89 Gentoo: shares 0.438, 0.205 and 0.357. \(G = 1 - (0.438^2 + 0.205^2 + 0.357^2) = 1 - 0.361 = 0.639\). A node with 50 birds of one species has \(G = 1 - 1^2 = 0\).</p></div>
+</div>
+
+<div class="fx">
+ <h4>Entropy: the same idea, measured in yes/no questions</h4>
+ <div class="eq">\T{H}{H} = -\T{sum}{\sum_{k=1}^{K}} \T{p}{p_k} \, \T{log}{\log_2} \T{p}{p_k}</div>
+ <p class="say"><b>Read it as:</b> “minus the sum, over the classes, of the class share times its logarithm to base 2”.</p>
+ <dl>
+  <dt data-t="H">H</dt><dd><b>The entropy of a node,</b> measured in bits. It is the average number of well-chosen yes/no questions needed to find out the class of a row drawn from the node. 0 for a pure node, 1 for two equally common classes, 1.58 for three.</dd>
+  <dt data-t="p">p_k</dt><dd><b>The share of class \(k\)</b> in the node.</dd>
+  <dt data-t="log">\log_2</dt><dd><b>The logarithm to base 2:</b> how often you must halve 1 to arrive at the number. \(\log_2 0.5 = -1\), \(\log_2 0.25 = -2\). Shares are at most 1, so their logarithms are negative or zero.</dd>
+  <dt data-t="sum">-\sum_{k=1}^{K}</dt><dd><b>Add up over the classes and flip the sign,</b> so that the result is positive.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Two classes with shares 0.5 and 0.5: \(H = -(0.5 \cdot (-1) + 0.5 \cdot (-1)) = 1\) bit, one question. For the 249 penguins: \(H = -(0.438 \cdot (-1.19) + 0.205 \cdot (-2.29) + 0.357 \cdot (-1.49)) = 1.52\) bits. Gini impurity and entropy nearly always prefer the same split; the choice between them rarely matters.</p></div>
+</div>
+
+<div class="fx">
+ <h4>The gain of a split: how much purer do the groups become?</h4>
+ <div class="eq">\T{gain}{\text{gain}} = \T{par}{I(\text{parent})} - \T{wl}{\frac{n_{\text{left}}}{n}}\, \T{il}{I(\text{left})} - \T{wr}{\frac{n_{\text{right}}}{n}}\, \T{ir}{I(\text{right})}</div>
+ <p class="say"><b>Read it as:</b> “the impurity before the split, minus the impurities of the two groups after it, each weighted by the share of rows it receives”.</p>
+ <dl>
+  <dt data-t="gain" data-text>gain</dt><dd><b>The improvement the question brings.</b> The tree tries every feature and every threshold and takes the question with the largest gain.</dd>
+  <dt data-t="par">I(\text{parent})</dt><dd><b>The impurity of the node before the split,</b> by Gini or by entropy.</dd>
+  <dt data-t="il">I(\text{left})</dt><dd><b>The impurity of the left child:</b> the rows that answer the question with yes.</dd>
+  <dt data-t="ir">I(\text{right})</dt><dd><b>The impurity of the right child:</b> the rows that answer with no.</dd>
+  <dt data-t="wl">\frac{n_{\text{left}}}{n}</dt><dd><b>The share of the rows that go left.</b> \(n\) is the number of rows in the parent. The weights make a large child count more than a tiny one.</dd>
+  <dt data-t="wr">\frac{n_{\text{right}}}{n}</dt><dd><b>The share of the rows that go right.</b></dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> The question “flipper length at most 207.5 mm?” sends 156 of the 249 birds left: 107 Adelie, 48 Chinstrap and 1 Gentoo, Gini 0.435. The other 93 go right: 88 Gentoo, 3 Chinstrap and 2 Adelie, Gini 0.103. \(\text{gain} = 0.639 - \tfrac{156}{249} \cdot 0.435 - \tfrac{93}{249} \cdot 0.103 = 0.639 - 0.272 - 0.039 = 0.328\). No other question does better, so this is the root of the tree in the code below. One cut has put nearly all Gentoo penguins into a group of their own.</p></div>
+</div>
+
+<p>The tree takes the split with the largest gain, and it is <b>greedy</b>: it never reconsiders an earlier split. When the target is a number, the impurity of a node is the variance of the target among its rows, and a good split creates two groups whose values lie close together.</p>
 
 <section class="lab" data-lab="split">
  <h4>Find the best first question</h4>
@@ -19,8 +66,21 @@ gain of a split = impurity(parent) − (n<sub>left</sub>/n)·impurity(left) − 
 </section>
 
 <h3>Growing, stopping and pruning</h3>
+<p class="plain">A tree that may ask as many questions as it likes ends with one tiny group per training case and knows them all by heart. There are two ways to prevent this. Either set limits while the tree grows, such as “no more than five questions in a row” or “no group smaller than twenty cases”. Or let it grow fully and then cut back the branches that add many groups and little accuracy, as a gardener prunes a shrub.</p>
 <p>Left alone, a tree keeps splitting until every leaf is pure, which means it has memorised the training set. On the telco churn data an unrestricted tree has 1,054 leaves, classifies 99.7% of the training customers correctly, and scores 72.5% in cross-validation, below the 73.5% you get by always predicting “stays”. There are two ways to stop this. <b>Pre-pruning</b> limits growth: a maximum depth, a minimum number of rows per leaf. <b>Cost-complexity pruning</b> grows the full tree and then removes the branches that do not pay for themselves.</p>
-<pre class="f">minimise   training error of the tree  +  α · number of leaves        (α = ccp_alpha)</pre>
+
+<div class="fx">
+ <h4>Cost-complexity pruning: every leaf has a price</h4>
+ <div class="eq">\T{cost}{\text{cost}(T)} = \T{R}{R(T)} + \T{a}{\alpha} \cdot \T{leaves}{|T|}</div>
+ <p class="say"><b>Read it as:</b> “the cost of a tree is its error on the training data plus alpha times its number of leaves”. Among all ways of cutting the full tree back, pruning keeps the one with the lowest cost.</p>
+ <dl>
+  <dt data-t="cost">\text{cost}(T)</dt><dd><b>The quantity that pruning makes small,</b> for a candidate tree \(T\).</dd>
+  <dt data-t="R">R(T)</dt><dd><b>How badly the tree fits the training data:</b> the impurities of its leaves, each weighted by the share of training rows in the leaf. A bigger tree always has a smaller value here.</dd>
+  <dt data-t="leaves">|T|</dt><dd><b>The number of leaves of the tree.</b> Here the bars mean “size of”; they have nothing to do with the absolute value.</dd>
+  <dt data-t="a">\alpha</dt><dd><b>The price per leaf,</b> the Greek letter alpha; in scikit-learn <code>ccp_alpha</code>. At 0 the full tree wins. The higher the price, the smaller the winning tree. It is chosen by cross-validation.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> A tree with 168 leaves fits the training data with \(R = 0.230\), a tree with 20 leaves with \(R = 0.280\). At \(\alpha = 0\) the large tree wins. At \(\alpha = 0.00083\), the value chosen in the code below, the costs are \(0.230 + 0.00083 \cdot 168 = 0.369\) and \(0.280 + 0.00083 \cdot 20 = 0.297\), and the small tree wins. The two values of \(R\) are made up to show the arithmetic.</p></div>
+</div>
 
 <section class="lab" data-lab="grow">
  <h4>Grow a tree and watch the map and the diagram together</h4>
@@ -31,11 +91,12 @@ gain of a split = impurity(parent) − (n<sub>left</sub>/n)·impurity(left) − 
 <figure data-fig="prune"><figcaption><b>Tree size against accuracy on the telco churn data.</b> Each point is a subtree from the cost-complexity pruning path. Training accuracy climbs towards 100% with more leaves. Cross-validated accuracy peaks at a few dozen leaves and then falls below the majority rate. Computed with scikit-learn on 5,282 training customers.</figcaption></figure>
 
 <h3>Strengths and weaknesses</h3>
+<p class="plain">A tree is the most convenient model to feed and the least steady one to rely on. It takes the data as they come and explains itself. But ask a slightly different set of customers, and the first question may change, and with it everything below.</p>
 <table class="t">
  <tr><th>Strength</th><th>Weakness</th></tr>
  <tr><td>No scaling or transformation needed; splits depend only on the order of values.</td><td>High variance: a small change in the data can change the root split and everything below it.</td></tr>
- <tr><td>Finds interactions on its own: a split below another split is an interaction.</td><td>Boundaries are axis-parallel steps; a diagonal boundary needs many splits.</td></tr>
- <tr><td>Handles numeric and categorical features and, in some implementations, missing values.</td><td>Regression trees predict a constant per leaf and cannot extrapolate beyond the training range.</td></tr>
+ <tr><td>Finds interactions on its own: a split below another split means that the effect of one feature depends on another.</td><td>Boundaries are steps parallel to the axes; a diagonal boundary needs many splits.</td></tr>
+ <tr><td>Handles numeric and categorical features and, in some implementations, missing values.</td><td>Regression trees predict one constant value per leaf and cannot extrapolate beyond the range of the training data.</td></tr>
  <tr><td>Small trees are readable rules.</td><td>Readable trees are rarely the most accurate models.</td></tr>
 </table>
 
@@ -44,7 +105,7 @@ gain of a split = impurity(parent) − (n<sub>left</sub>/n)·impurity(left) − 
  <tr><th>Setting</th><th>What it does</th><th>How to search</th></tr>
  <tr><td><code>max_depth</code></td><td>Limits the number of questions on any path.</td><td>2 to about 12.</td></tr>
  <tr><td><code>min_samples_leaf</code></td><td>Smallest allowed leaf. The most direct guard against memorising single rows.</td><td>1, 5, 20, 50, or 0.5% to 5% of the rows.</td></tr>
- <tr><td><code>max_leaf_nodes</code></td><td>Grows best-first up to a fixed number of leaves.</td><td>8 to a few hundred.</td></tr>
+ <tr><td><code>max_leaf_nodes</code></td><td>Grows the most useful split first, up to a fixed number of leaves.</td><td>8 to a few hundred.</td></tr>
  <tr><td><code>ccp_alpha</code></td><td>Price per leaf for pruning after growth.</td><td>Candidates from <code>cost_complexity_pruning_path</code>, chosen by cross-validation.</td></tr>
  <tr><td><code>criterion</code></td><td>Gini or entropy; they rarely disagree on the split.</td><td>Leave at the default.</td></tr>
 </table>

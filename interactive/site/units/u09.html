@@ -1,15 +1,52 @@
-<p class="lede">A support vector machine looks for the boundary that keeps the two classes as far apart as possible. Only the training points closest to the boundary matter, and a kernel lets the same idea draw curved boundaries.</p>
+<p class="lede">A support vector machine looks for the boundary that keeps two classes as far apart as possible. Only the training points closest to the boundary matter, and a device called a kernel lets the same idea draw curved boundaries.</p>
 <ul class="goals">
  <li>Explain margin, support vectors and the role of C in a soft-margin classifier</li>
  <li>Describe what an RBF kernel does and how γ controls the reach of each support vector</li>
  <li>Tune C and γ together and recognise the under- and overfitting corners of the grid</li>
 </ul>
 
+<section class="start">
+ <h3>The idea in everyday terms</h3>
+ <p>Two villages lie on a plain, and a road is to be built between them. Many routes would keep the villages apart. The safest choice is the route that allows the widest road: its centre line stays as far as possible from the nearest house on either side. Notice which houses decide the route. Only the few that stand at the edge of the road matter; a house deep inside a village could be torn down without moving the road by a centimetre. A support vector machine does exactly this with data points. The centre line is the boundary between the classes, the road is called the margin, and the houses at its edge are the support vectors.</p>
+ <p>Real villages are not so tidy, and a few houses stand where the road should go. The method then allows houses on the road, at a price per house. How high that price is, is the main setting of the method. For classes that no straight road can separate, a second idea helps: let every support vector act like a lamp whose light fades with distance, and assign each spot on the plain to the class whose lamps shine brighter there. The data are the 569 breast tumours of unit 5.</p>
+ <div class="kw" data-terms="support vector machine|margin|support vector|hyperplane|kernel|hinge loss|dot product"></div>
+</section>
+
 <h3>The widest street between two classes</h3>
-<p>Many lines separate two clouds of points. The SVM chooses the one with the widest empty strip, the <b>margin</b>, on either side. Real classes overlap, so the soft-margin version lets points enter the strip or cross it and charges for every violation.</p>
-<pre class="f">minimise   ½‖w‖²  +  C Σ<sub>i</sub> max(0, 1 − y<sub>i</sub>(w·x<sub>i</sub> + b))        with y<sub>i</sub> ∈ {−1, +1}
-          wide margin        hinge loss: zero outside the margin, linear in the violation</pre>
-<p>The margin is 2/‖w‖ wide, so a small ‖w‖ means a wide margin. C is the exchange rate between the two terms: a small C accepts many violations for a wide margin, a large C narrows the margin to get more training points right. The solution depends only on the points on or inside the margin, the <b>support vectors</b>. Delete any other training point and the boundary does not move.</p>
+<p class="plain">Draw a straight line between two groups of points. Slide and turn it until the empty strip on both sides is as wide as it can be. If the groups overlap, accept that some points end up inside the strip or on the wrong side, and make each such point cost something.</p>
+<p>The boundary is described like the linear models before it: a weighted sum of the features plus a base value. Its sign says on which side a point lies. For this unit the two classes are coded as \(+1\) and \(-1\), which makes the formulas short.</p>
+
+<div class="fx">
+ <h4>The boundary, and which side a point is on</h4>
+ <div class="eq">\T{f}{f(x)} = \T{w}{w} \cdot \T{x}{x} + \T{b}{b}</div>
+ <div class="eq">\text{prediction} = \T{sign}{\operatorname{sign}}\bigl(\T{f}{f(x)}\bigr)</div>
+ <p class="say"><b>Read it as:</b> “the score of a point is the dot product of the weights with its features, plus the intercept. The prediction is the sign of the score.”</p>
+ <dl>
+  <dt data-t="f">f(x)</dt><dd><b>The score of the point \(x\).</b> It is 0 exactly on the boundary, positive on one side and negative on the other. Its size says how far from the boundary the point lies, counted in half-widths of the margin: the edges of the margin are where the score is \(+1\) and \(-1\).</dd>
+  <dt data-t="w">w</dt><dd><b>The weights,</b> one per feature, written as one list.</dd>
+  <dt data-t="x">x</dt><dd><b>The features of the point,</b> also one list.</dd>
+  <dt>w \cdot x</dt><dd><b>The dot product:</b> multiply the two lists entry by entry and add up, \(w_1 x_1 + w_2 x_2 + \dots\). It is the weighted sum of units 3 and 5 in short notation.</dd>
+  <dt data-t="b">b</dt><dd><b>The intercept.</b> It shifts the boundary without turning it.</dd>
+  <dt data-t="sign">\operatorname{sign}</dt><dd><b>The sign function:</b> \(+1\) for a positive number, \(-1\) for a negative one.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> \(w = (2, -1)\) and \(b = -1\). The point \((3, 1)\) scores \(2 \cdot 3 - 1 \cdot 1 - 1 = 4\): class \(+1\), far outside the margin. The point \((0.5, 1)\) scores \(1 - 1 - 1 = -1\): class \(-1\), exactly on the edge of the margin. The point \((1, 0.5)\) scores \(0.5\): class \(+1\), but inside the margin.</p></div>
+</div>
+
+<div class="fx">
+ <h4>What training makes small: a wide margin, and few violations</h4>
+ <div class="eq">\min_{w,\,b} \;\; \T{wide}{\tfrac{1}{2} \lVert w \rVert^{2}} \;+\; \T{C}{C} \T{sum}{\sum_{i=1}^{n}} \T{hinge}{\max\bigl(0,\; 1 - \T{yf}{y_i\, f(x_i)}\bigr)}</div>
+ <p class="say"><b>Read it as:</b> “choose weights and intercept so that half the squared length of the weights, plus C times the total of all margin violations, is as small as possible”.</p>
+ <dl>
+  <dt data-t="wide">\tfrac{1}{2} \lVert w \rVert^{2}</dt><dd><b>The term for a wide margin.</b> \(\lVert w \rVert\) is the length of the list of weights: \(\sqrt{w_1^2 + w_2^2 + \dots}\). The margin is \(2 / \lVert w \rVert\) wide, so short weights mean a wide margin. The square and the factor one half only make the mathematics convenient.</dd>
+  <dt data-t="yf">y_i\, f(x_i)</dt><dd><b>How well training point \(i\) is placed.</b> \(y_i\) is its true class, \(+1\) or \(-1\), and \(f(x_i)\) its score. Their product is positive when the point is on its correct side, and at least 1 when it is outside the margin as well.</dd>
+  <dt data-t="hinge">\max(0,\; 1 - \dots)</dt><dd><b>The hinge loss: the size of the violation.</b> \(\max(0, z)\) is the larger of 0 and \(z\). A point outside the margin on the correct side costs 0. A point inside the margin costs between 0 and 1. A point on the wrong side costs more than 1, and the cost grows in a straight line with the distance.</dd>
+  <dt data-t="sum">\sum_{i=1}^{n}</dt><dd><b>Add up the violations of all \(n\) training points.</b></dd>
+  <dt data-t="C">C</dt><dd><b>The price of a violation.</b> You set it. A small \(C\) accepts many violations for the sake of a wide margin. A large \(C\) narrows the margin to get more training points right.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> With \(w = (2, -1)\): \(\lVert w \rVert^2 = 4 + 1 = 5\), the first term is 2.5, and the margin is \(2/\sqrt{5} = 0.89\) wide. Three training points have \(y_i f(x_i)\) of 2.5, 0.4 and −0.5. Their hinge losses are \(\max(0, 1 - 2.5) = 0\), \(1 - 0.4 = 0.6\) and \(1 + 0.5 = 1.5\), total 2.1. With \(C = 1\) the quantity to be minimised is \(2.5 + 2.1 = 4.6\); with \(C = 0.1\) it is \(2.5 + 0.21 = 2.71\), so the violations hardly count and a wider margin pays off.</p></div>
+</div>
+
+<p>The solution depends only on the points on or inside the margin, the <b>support vectors</b>. Delete any other training point and the boundary does not move. In the code below the margin on two features narrows from 2.19 to 0.55 standard deviations as \(C\) goes from 0.01 to 100, and the number of support vectors falls from 182 to 58.</p>
 
 <section class="lab" data-lab="svm">
  <h4>Margin, support vectors and the kernel</h4>
@@ -18,30 +55,55 @@
 </section>
 
 <h3>Kernels: curved boundaries without new features</h3>
+<p class="plain">The same classifier can be described in a second way: every support vector votes for its own class, and its vote counts more the more similar it is to the point in question. If “similar” is measured so that it fades with distance, the votes produce a curved boundary. Nothing else has to change.</p>
 <p>The fitted classifier can be written entirely in terms of similarities between the new point and the support vectors.</p>
-<pre class="f">f(x) = Σ<sub>i ∈ SV</sub> α<sub>i</sub> y<sub>i</sub> K(x<sub>i</sub>, x) + b          RBF kernel   K(a, b) = exp(−γ ‖a − b‖²)</pre>
-<p>With the linear kernel K(a, b) = a·b this is the straight boundary from above. Replace it with the RBF kernel and each support vector casts a vote that fades with distance; the sign of the weighted sum decides. γ sets how fast the vote fades. A small γ gives every support vector a long reach and a smooth, almost linear boundary. A large γ lets each one speak only for its immediate surroundings, and the boundary wraps around individual points.</p>
+
+<div class="fx">
+ <h4>The classifier as a vote of the support vectors</h4>
+ <div class="eq">f(x) = \T{sum}{\sum_{i \,\in\, \mathrm{SV}}} \T{a}{\alpha_i}\, \T{y}{y_i}\, \T{K}{K(x_i, x)} + b</div>
+ <p class="say"><b>Read it as:</b> “the score of a new point is the sum, over all support vectors, of each one's strength times its class times its similarity to the new point, plus the intercept”.</p>
+ <dl>
+  <dt data-t="sum">\sum_{i \in \mathrm{SV}}</dt><dd><b>Add up over the support vectors only.</b> SV is the set of training points on or inside the margin; all other points have no say.</dd>
+  <dt data-t="a">\alpha_i</dt><dd><b>The strength of support vector \(i\),</b> the Greek letter alpha. Training sets it to a value between 0 and \(C\). So \(C\) is also the largest say any single point can have.</dd>
+  <dt data-t="y">y_i</dt><dd><b>The class of support vector \(i\),</b> \(+1\) or \(-1\). It gives the vote its direction.</dd>
+  <dt data-t="K">K(x_i, x)</dt><dd><b>The kernel: the similarity between support vector \(i\) and the new point \(x\).</b> With the linear kernel \(K(a, b) = a \cdot b\) this formula is the straight boundary from above, written differently.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Two support vectors, both with strength 1, \(b = 0\). The one of class \(+1\) has a similarity of 0.61 to the new point, the one of class \(-1\) a similarity of 0.14. Score: \(1 \cdot (+1) \cdot 0.61 + 1 \cdot (-1) \cdot 0.14 = 0.47\). Positive, so the new point is assigned to class \(+1\). The two similarities come from the next card.</p></div>
+</div>
+
+<div class="fx">
+ <h4>The RBF kernel: similarity that fades with distance</h4>
+ <div class="eq">K(a, b) = \T{exp}{\exp}\bigl( -\T{g}{\gamma}\, \T{d}{\lVert a - b \rVert^{2}} \bigr)</div>
+ <p class="say"><b>Read it as:</b> “the similarity of two points is e to the power of minus gamma times their squared distance”. RBF stands for radial basis function.</p>
+ <dl>
+  <dt data-t="d">\lVert a - b \rVert^{2}</dt><dd><b>The squared Euclidean distance</b> between the two points (unit 7).</dd>
+  <dt data-t="g">\gamma</dt><dd><b>How fast the similarity fades,</b> the Greek letter gamma. You set it. A small \(\gamma\) gives every support vector a long reach and produces a smooth, almost straight boundary. A large \(\gamma\) lets each one speak only for its immediate surroundings, and the boundary wraps around single points.</dd>
+  <dt data-t="exp">\exp(-\dots)</dt><dd><b>The exponential of a negative number:</b> 1 at distance zero, falling towards 0 as the distance grows. Identical points have similarity 1, distant points nearly 0.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> With \(\gamma = 0.5\): at distance 1 the similarity is \(e^{-0.5} = 0.61\), at distance 2 it is \(e^{-2} = 0.14\), at distance 3 it is \(e^{-4.5} = 0.011\). With \(\gamma = 5\) the similarity at distance 1 is already down to \(e^{-5} = 0.007\): every point is alone. scikit-learn's default, <code>gamma="scale"</code>, is one divided by the number of features times their variance; for thirty standardised features that is \(1/30 = 0.033\).</p></div>
+</div>
 
 <h3>C and γ have to be tuned together</h3>
+<p class="plain">The two settings work against each other. A long reach of every support vector makes the boundary smooth; a high price for violations makes it follow the data. A good model needs the right combination, so the two must be searched as a pair, like finding a spot on a map from two coordinates.</p>
 <section class="lab" data-lab="grid">
  <h4>The tuning landscape of an RBF SVM</h4>
  <p class="sub">Five-fold cross-validated accuracy for 143 combinations of C and γ on all thirty features. Click a cell to see what the model at that setting looks like. Data: Wisconsin breast-cancer diagnostics, 426 training tumours; computed with scikit-learn.</p>
  <p class="try"><b>Try</b> the top-right corner, the bottom-left corner, and the band of high accuracy that runs diagonally between them. Good settings form a ridge: a smaller γ needs a larger C. The right-hand columns sit at 62.7%, the share of benign tumours, because every training point has become its own island.</p>
 </section>
-<p>This shape explains two habits. Search C and γ on <b>logarithmic</b> grids, because the ridge runs diagonally across decades. And search them <b>jointly</b>: tuning C at a fixed γ and then γ at that C can stop on the flank of the ridge. Unit 13 uses a landscape like this one to compare search strategies.</p>
+<p>This shape explains two habits. Search \(C\) and \(\gamma\) on <b>logarithmic</b> grids, in which each value is ten times the previous one, because the ridge runs diagonally across several such steps. And search them <b>jointly</b>: tuning \(C\) at a fixed \(\gamma\) and then \(\gamma\) at that \(C\) can stop on the flank of the ridge. Unit 13 uses a landscape like this one to compare search strategies.</p>
 
 <h3>What an SVM does not give you</h3>
 <ul>
- <li><b>Probabilities.</b> The output is a signed distance to the boundary in margin units. <code>SVC(probability=True)</code> fits an extra calibration model by internal cross-validation; it is slower and belongs to the topic of unit 14.</li>
- <li><b>Scale invariance.</b> The kernel is built on distances. On the unscaled features the RBF SVM scores 90.8% in the code below, against 97.0% after standardising.</li>
- <li><b>Speed on large data.</b> Training a kernel SVM costs between n² and n³ operations. It is practical for thousands to tens of thousands of rows. For large linear problems use <code>LinearSVC</code> or stochastic gradient descent with the hinge loss.</li>
+ <li><b>Probabilities.</b> The output is the score from above: a signed distance to the boundary in margin units. <code>SVC(probability=True)</code> fits an extra model that converts scores into probabilities by internal cross-validation; it is slower and belongs to the topic of unit 14.</li>
+ <li><b>Independence of units.</b> The kernel is built on distances. On the unscaled features the RBF SVM scores 90.8% in the code below, against 97.0% after standardising.</li>
+ <li><b>Speed on large data.</b> Training a kernel SVM takes a number of steps between \(n^2\) and \(n^3\) for \(n\) rows: ten times the rows cost a hundred to a thousand times the work. It is practical for thousands to tens of thousands of rows. For large problems with a straight boundary use <code>LinearSVC</code>, or stochastic gradient descent (unit 19) with the hinge loss.</li>
 </ul>
 
 <h3>Tune it</h3>
 <table class="t">
  <tr><th>Setting</th><th>What it does</th><th>How to search</th></tr>
- <tr><td><code>C</code></td><td>Price of a margin violation. Large C: narrow margin, low bias, high variance.</td><td>Log grid from 0.01 to 1,000.</td></tr>
- <tr><td><code>gamma</code></td><td>Reach of each support vector under the RBF kernel. Large γ: wiggly boundary.</td><td>Log grid around the default <code>"scale"</code> = 1 / (features × variance), for example 10⁻⁴ to 1.</td></tr>
+ <tr><td><code>C</code></td><td>Price of a margin violation. Large C: narrow margin, low bias, high variance.</td><td>Logarithmic grid from 0.01 to 1,000.</td></tr>
+ <tr><td><code>gamma</code></td><td>Reach of each support vector under the RBF kernel. Large γ: wiggly boundary.</td><td>Logarithmic grid around the default <code>"scale"</code> = 1 / (features × variance), for example 10⁻⁴ to 1.</td></tr>
  <tr><td><code>kernel</code></td><td>Linear for many features or sparse text; RBF for a few features with a curved boundary.</td><td>Try linear first when features outnumber a few hundred.</td></tr>
  <tr><td><code>class_weight</code></td><td>A separate C per class, for imbalanced data.</td><td><code>"balanced"</code>; unit 14.</td></tr>
 </table>
