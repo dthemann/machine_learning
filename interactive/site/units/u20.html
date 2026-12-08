@@ -1,0 +1,292 @@
+<p class="lede">Most networks in use today were not trained by the people who use them. A model that somebody else has trained on a broad task is adapted to a specific one with little data, and what it produces is often free text with no single right answer. This unit runs a complete adaptation experiment at a scale where every claim can be measured, and then asks how generated output is judged.</p>
+<ul class="goals">
+ <li>Choose between training from scratch, a linear probe, full fine-tuning and LoRA</li>
+ <li>Tune a fine-tuning run on validation data without destroying what the model knew</li>
+ <li>Judge generated text with reference metrics, model judges and human ratings, and know what each misses</li>
+</ul>
+
+<section class="start">
+ <h3>The idea in everyday terms</h3>
+ <p>A restaurant that opens a new branch with a new cuisine can hire a school-leaver and teach her everything from holding a knife onwards. Or it can hire an experienced cook and spend a week on the new dishes. The experienced cook already knows almost everything that matters. Using a pretrained model is the second option: somebody has already trained a network on enormous amounts of general material, and you only teach it your particular task.</p>
+ <p>There are degrees of this. You can leave the cook's habits untouched and hand her a new menu card: cheap, and limited by what she already knows. You can retrain all her habits: powerful, but she may unlearn dishes she used to cook well. Or you can leave her cookbook exactly as it is and stick a few notes into it. The notes are small, they can be taken out again, and a different set of notes serves the next branch. This last option is the idea behind a technique called LoRA.</p>
+ <p>The second half of the unit is about marking. A multiple-choice test is marked with an answer key. An essay is not: two good essays may share hardly a sentence, and one misplaced “not” can turn a good answer into a dangerous one. Text written by a model is an essay. The unit shows what the cheap marking schemes see and what they miss. The data are the text messages of unit 8 and 1,379 pairs of sentences whose similarity was rated by people.</p>
+ <div class="kw" data-terms="pretrained|transfer learning|fine-tuning|frozen|linear probe|LoRA|embedding|rank correlation"></div>
+</section>
+
+<h3>Four ways to use a pretrained model</h3>
+<p class="plain">You can use the model as it comes and only tell it what you want. You can keep it unchanged and train a small add-on that reads its output. You can continue training all of it on your own examples. Or you can keep it unchanged and train a small correction that is laid on top of it. The further down this list, the more examples and care you need.</p>
+<table class="t">
+ <tr><th>Strategy</th><th>What is trained</th><th>Typical need</th><th>Main risk</th></tr>
+ <tr><td>Use as is: zero-shot, prompting</td><td>Nothing</td><td>No labels; a clear instruction, perhaps a few examples in the prompt</td><td>Limited control over behaviour</td></tr>
+ <tr><td>Linear probe (feature extraction)</td><td>A small new output layer on frozen features</td><td>Tens to hundreds of labels; minutes of training</td><td>Capped by what the frozen features contain</td></tr>
+ <tr><td>Full fine-tuning</td><td>All weights, starting from the pretrained values</td><td>Hundreds to many thousands of labels; one full copy of the model per task</td><td>Overfitting; forgetting of what was learned before</td></tr>
+ <tr><td>Parameter-efficient fine-tuning: LoRA, adapters</td><td>Small added tables of numbers; the model itself stays frozen</td><td>Similar data, a fraction of the memory; one small file per task</td><td>Somewhat less freedom than full fine-tuning</td></tr>
+</table>
+
+<h3>The experiment</h3>
+<p class="plain">The “experienced cook” of this experiment is a table that gives every English word a list of fifty numbers. The lists were learned from billions of words of text, in such a way that words used in similar contexts get similar lists. The table knows that “prize” and “award” are related. It has never heard of spam. The question is how much this general knowledge helps when only a few dozen labelled messages are available.</p>
+<p>The pretrained model is the smallest that deserves the name: word vectors with 50 numbers each, learned from six billion words of Wikipedia and news text (GloVe, 2014). They place “prize” next to “award”, “winner” and “winning”, and know nothing about spam. The task is to recognise spam among SMS messages (unit 8) from few labelled examples. A message is represented by the mean of its word vectors, followed by a small new network, called the head.</p>
+
+<div class="fx">
+ <h4>A message as one list of numbers: the mean of its word vectors</h4>
+ <div class="eq">\T{m}{\bar v} = \T{avg}{\frac{1}{L} \sum_{i=1}^{L}} \T{v}{v_{w_i}}</div>
+ <p class="say"><b>Read it as:</b> “the vector of a message is the average of the vectors of its words”.</p>
+ <dl>
+  <dt data-t="v">v_{w_i}</dt><dd><b>The vector of the \(i\)-th word of the message:</b> its row in the table of word vectors, a list of 50 numbers. \(w_i\) is the word at position \(i\).</dd>
+  <dt data-t="avg">\frac{1}{L} \sum_{i=1}^{L}</dt><dd><b>The average over the \(L\) words of the message.</b> Lists are averaged position by position: the first numbers of all words, then the second numbers, and so on.</dd>
+  <dt data-t="m">\bar v</dt><dd><b>The vector of the whole message:</b> again 50 numbers. The head, a network of the kind shown in unit 19, turns it into one score for “spam”.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers,</b> shortened to two numbers per word. “free” is (0.2, 0.9), “prize” is (0.4, 0.7) and “now” is (0.9, 0.2). The message “free prize now” becomes \(\bigl((0.2 + 0.4 + 0.9)/3,\ (0.9 + 0.7 + 0.2)/3\bigr) = (0.5, 0.6)\). The table of this unit has 6,651 rows of 50 numbers, 332,550 in all. The head has \(50 \cdot 32 + 32 + 32 + 1 = 1{,}665\) weights. The vectors of the example are made up.</p></div>
+</div>
+
+<figure class="fig dia">
+<svg viewBox="0 0 900 250" role="img" aria-label="Four strategies: from scratch, linear probe, full fine-tuning and LoRA, showing which weights are trained">
+<text x="112.5" y="20" text-anchor="middle" class="b">From scratch</text>
+<rect x="28" y="36" width="169" height="34" rx="5" fill="var(--hi)" stroke="currentColor" stroke-width="1.5"/>
+<text x="112.5" y="58" text-anchor="middle" style="fill:var(--hiink)">new head: 1,665</text>
+<path d="M112.5 96V73" stroke="currentColor" stroke-width="1.5" fill="none" marker-end="url(#ar20)"/>
+<rect x="28" y="98" width="169" height="96" rx="5" fill="var(--hi)" stroke="currentColor" stroke-width="1.5"/>
+<text x="112.5" y="136" text-anchor="middle" style="fill:var(--hiink)">random</text><text x="112.5" y="153" text-anchor="middle" style="fill:var(--hiink)">vectors</text><text x="112.5" y="172" text-anchor="middle" style="fill:var(--hiink)">332,550</text>
+<text x="112.5" y="216" text-anchor="middle" class="m">all 334,215 weights trained</text>
+<text x="337.5" y="20" text-anchor="middle" class="b">Linear probe</text>
+<rect x="253" y="36" width="169" height="34" rx="5" fill="var(--hi)" stroke="currentColor" stroke-width="1.5"/>
+<text x="337.5" y="58" text-anchor="middle" style="fill:var(--hiink)">new head: 1,665</text>
+<path d="M337.5 96V73" stroke="currentColor" stroke-width="1.5" fill="none" marker-end="url(#ar20)"/>
+<rect x="253" y="98" width="169" height="96" rx="5" fill="var(--soft)" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="337.5" y="136" text-anchor="middle">pretrained</text><text x="337.5" y="153" text-anchor="middle">vectors</text><text x="337.5" y="172" text-anchor="middle">332,550, frozen</text>
+<text x="337.5" y="216" text-anchor="middle" class="m">1,665 weights trained</text>
+<text x="562.5" y="20" text-anchor="middle" class="b">Full fine-tuning</text>
+<rect x="478" y="36" width="169" height="34" rx="5" fill="var(--hi)" stroke="currentColor" stroke-width="1.5"/>
+<text x="562.5" y="58" text-anchor="middle" style="fill:var(--hiink)">new head: 1,665</text>
+<path d="M562.5 96V73" stroke="currentColor" stroke-width="1.5" fill="none" marker-end="url(#ar20)"/>
+<rect x="478" y="98" width="169" height="96" rx="5" fill="var(--hi)" stroke="currentColor" stroke-width="1.5"/>
+<text x="562.5" y="136" text-anchor="middle" style="fill:var(--hiink)">pretrained</text><text x="562.5" y="153" text-anchor="middle" style="fill:var(--hiink)">vectors</text><text x="562.5" y="172" text-anchor="middle" style="fill:var(--hiink)">332,550</text>
+<text x="562.5" y="216" text-anchor="middle" class="m">all 334,215 weights trained</text>
+<text x="787.5" y="20" text-anchor="middle" class="b">LoRA</text>
+<rect x="703" y="36" width="169" height="34" rx="5" fill="var(--hi)" stroke="currentColor" stroke-width="1.5"/>
+<text x="787.5" y="58" text-anchor="middle" style="fill:var(--hiink)">new head: 1,665</text>
+<path d="M787.5 96V73" stroke="currentColor" stroke-width="1.5" fill="none" marker-end="url(#ar20)"/>
+<rect x="703" y="98" width="123" height="96" rx="5" fill="var(--soft)" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="764.5" y="136" text-anchor="middle">pretrained</text><text x="764.5" y="153" text-anchor="middle">vectors</text><text x="764.5" y="172" text-anchor="middle">332,550, frozen</text>
+<text x="836" y="151" text-anchor="middle" class="b">+</text>
+<rect x="846" y="98" width="26" height="96" rx="5" fill="var(--hi)" stroke="currentColor" stroke-width="1.5"/>
+<text x="859" y="150" text-anchor="middle" transform="rotate(-90 859 146)" style="fill:var(--hiink)">A·B: 6,701</text>
+<text x="787.5" y="216" text-anchor="middle" class="m">8,366 weights trained</text>
+<defs><marker id="ar20" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="currentColor"/></marker></defs>
+<g class="m"><rect x="28" y="231" width="14" height="12" rx="2" fill="var(--hi)" stroke="currentColor" stroke-width="1"/><text x="48" y="242">trained</text><rect x="118" y="231" width="14" height="12" rx="2" fill="var(--soft)" stroke="currentColor" stroke-width="1" stroke-dasharray="3 2"/><text x="138" y="242">frozen: kept exactly as pretrained</text></g>
+</svg>
+<figcaption><b>The same network trained in four ways.</b> LoRA leaves the pretrained vectors untouched and learns a low-rank correction A·B that is added to them. With rank 1 that correction has 6,701 weights, 2% of the table it corrects.</figcaption>
+</figure>
+<figure data-fig="curve"><figcaption><b>Average precision on 1,394 test messages, by number of labelled messages used for training</b> (mean of five random draws; 13% of the messages are spam). The learning rate of full fine-tuning and the LoRA rank were chosen on separate validation messages.</figcaption></figure>
+<p>Four readings, all of which recur at every scale:</p>
+<ul>
+ <li><b>Pretraining replaces labels.</b> With 50 labelled messages, about seven of them spam, the network trained from scratch reaches 0.70. Starting from the pretrained vectors it reaches 0.80 with a frozen probe, 0.86 with full fine-tuning and 0.87 with LoRA.</li>
+ <li><b>The probe is cheapest and saturates first.</b> From 200 labels on, training from scratch overtakes it. One reason is visible in the data: 92% of the spam messages contain a token without a pretrained vector, mostly phone numbers and codes, against 21% of the other messages. A frozen table has only a zero vector for all of them.</li>
+ <li><b>With enough labels the head start disappears.</b> At 3,344 messages, training from scratch reaches 0.966 and full fine-tuning 0.971.</li>
+ <li><b>LoRA matches full fine-tuning with 2% of the trainable weights</b> and is ahead of it until all labels are used. Fewer trainable weights are an advantage when labels are few.</li>
+</ul>
+<div class="note"><b>Keep the classical baseline in the picture.</b> The grey line is TF-IDF with logistic regression from unit 8. It matches or beats every network here: 0.867 with 50 labels, 0.974 with all. Spam detection is a keyword task, and word vectors from 2014 are a weak foundation. The pattern among the four strategies is general. How much adaptation gains over a classical model depends on the task and on the pretrained model, and has to be measured every time.</div>
+
+<h3>Tuning a fine-tuning run</h3>
+<p class="plain">Adapting a pretrained model is delicate, because there is something to lose. Change its numbers too boldly and the general knowledge is overwritten before your few examples can replace it. Change them too timidly and nothing is learned. So the steps must be small, the training short, and everything is checked on held-back data.</p>
+<figure data-fig="knobs"><figcaption><b>Two settings, tuned with 200 labelled messages on 836 validation messages</b> (mean of five draws). Left: the learning rate applied to the pretrained vectors in full fine-tuning. Too small, and they barely move; too large, and what they knew is overwritten before 200 labels can replace it. Right: the LoRA rank. More rank means more weights to fit from the same few labels, and the result gets worse.</figcaption></figure>
+<table class="t">
+ <tr><th>Setting</th><th>Guidance</th></tr>
+ <tr><td>Learning rate</td><td>For pretrained weights, 10 to 100 times smaller than for training from scratch. A new head tolerates a larger rate. Sweep it on validation data.</td></tr>
+ <tr><td>Duration</td><td>Short. Fine-tuning overfits within a few epochs; use early stopping (unit 19).</td></tr>
+ <tr><td>What to unfreeze</td><td>Start with the head alone. Then add LoRA or unfreeze the top layers. Full fine-tuning comes last.</td></tr>
+ <tr><td>LoRA rank and targets</td><td>For language models, rank 4 to 16 on the attention matrices is a common start. More rank needs more data. Which matrices receive adapters matters as much as the rank.</td></tr>
+ <tr><td>Evaluation</td><td>A held-out set from the target task, plus a regression test of the abilities the model must keep.</td></tr>
+</table>
+<p>The regression test addresses <b>forgetting</b>: full fine-tuning overwrites weights, and abilities that the new data do not exercise can get worse. LoRA avoids the problem by construction. The base model is never changed, removing the adapter restores it exactly, and many adapters can share one base.</p>
+
+<h3>LoRA in numbers</h3>
+<p class="plain">A big table of weights can be corrected without touching it: add a second table on top. The trick is to build that second table from two very thin strips, a tall one and a wide one, multiplied together. The strips hold very few numbers, yet their product covers the whole big table. Only the strips are trained.</p>
+
+<div class="fx">
+ <h4>LoRA: a frozen table plus a thin correction</h4>
+ <div class="eq">\T{Wn}{W'} = \T{W}{W} + \T{scale}{\frac{\alpha}{r}} \cdot\nobreak \T{B}{B}\, \T{A}{A}</div>
+ <p class="say"><b>Read it as:</b> “the weights that are used equal the original weights plus a scaled product of two small tables”. LoRA stands for low-rank adaptation.</p>
+ <dl>
+  <dt data-t="W">W</dt><dd><b>A table of pretrained weights,</b> with \(d_{\text{out}}\) rows and \(d_{\text{in}}\) columns. It is frozen: training never changes it.</dd>
+  <dt data-t="B">B</dt><dd><b>A tall, thin table:</b> \(d_{\text{out}}\) rows and only \(r\) columns. Trained.</dd>
+  <dt data-t="A">A</dt><dd><b>A wide, flat table:</b> only \(r\) rows and \(d_{\text{in}}\) columns. Trained. The product \(B A\) has the full size of \(W\), although the two factors are tiny.</dd>
+  <dt>r</dt><dd><b>The rank:</b> the number of columns of \(B\) and of rows of \(A\). You choose it, typically between 1 and 64. It is the number of independent directions in which the correction can move the weights.</dd>
+  <dt data-t="scale">\frac{\alpha}{r}</dt><dd><b>A scaling factor.</b> \(\alpha\) is a second setting, the Greek letter alpha. Dividing by \(r\) keeps the size of the correction comparable when the rank is changed.</dd>
+  <dt data-t="Wn">W'</dt><dd><b>The adapted weights,</b> spoken “W prime”. After training the correction can be added into \(W\) once and for all, so the adapted model is exactly as fast as the original.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> \(W\) has 4 rows and 3 columns, 12 numbers. With rank 1, \(B\) is a column of 4 numbers and \(A\) a row of 3: 7 numbers. Take \(B = (1, 0, 2, 0)\) and \(A = (0.5, 0, 1)\). Each row of \(B A\) is \(A\) multiplied by one entry of \(B\): \((0.5, 0, 1)\), \((0, 0, 0)\), \((1, 0, 2)\), \((0, 0, 0)\). Seven numbers have produced a correction for all twelve, but every row of it is a multiple of the same pattern. That restriction is what “rank 1” means.</p></div>
+</div>
+
+<div class="fx">
+ <h4>How many weights LoRA trains</h4>
+ <div class="eq">\T{lora}{\T{r}{r} \cdot\nobreak (\T{din}{d_{\text{in}}} + \T{dout}{d_{\text{out}}})} \quad\text{in place of}\quad \T{full}{\T{din}{d_{\text{in}}} \cdot\nobreak \T{dout}{d_{\text{out}}}}</div>
+ <p class="say"><b>Read it as:</b> “the rank times the sum of the two sides of the table, where full fine-tuning trains the product of the two sides”.</p>
+ <dl>
+  <dt data-t="din">d_{\text{in}}</dt><dd><b>The number of columns of the adapted table</b> (its inputs).</dd>
+  <dt data-t="dout">d_{\text{out}}</dt><dd><b>The number of rows of the adapted table</b> (its outputs).</dd>
+  <dt data-t="r">r</dt><dd><b>The rank.</b></dd>
+  <dt data-t="lora">r \cdot (d_{\text{in}} + d_{\text{out}})</dt><dd><b>The size of the two strips together:</b> \(A\) has \(r \cdot d_{\text{in}}\) numbers and \(B\) has \(d_{\text{out}} \cdot r\).</dd>
+  <dt data-t="full">d_{\text{in}} \cdot d_{\text{out}}</dt><dd><b>The size of the whole table,</b> which full fine-tuning would train.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> The table of word vectors of this unit has 6,651 rows and 50 columns. Rank 1 trains \(1 \cdot (6651 + 50) = 6{,}701\) numbers in place of \(6651 \cdot 50 = 332{,}550\): 2%. In a language model one attention table may have 4,096 rows and 4,096 columns, 16.8 million weights. A rank-8 adapter for it has \(8 \cdot 8192 = 65{,}536\). With two such tables in each of 32 layers that makes 4.2 million trainable weights in a model of 7 billion: 0.06%.</p></div>
+</div>
+
+<p>The correction \(B A\) can move the weights only within \(r\) directions. The bet is that adapting to one task needs few directions.</p>
+
+<section class="lab" data-lab="lora">
+ <h4>What LoRA costs at the scale of a language model</h4>
+ <p class="sub">This lab is a calculator: nothing is trained here. It counts the weights of the adapters for typical model shapes: every adapted matrix of size d<sub>out</sub> × d<sub>in</sub> receives r · (d<sub>in</sub> + d<sub>out</sub>) trainable weights. File sizes assume 16 bits per weight.</p>
+ <p class="try"><b>Try</b> the 7-billion model with rank 8 on the query and value matrices: about four million trainable weights, 0.06% of the model, in a file of 8 MB next to a model of 13 GB. Raise the rank to 64 and adapt attention and feed-forward matrices: 129 million weights, still under 2% of the model.</p>
+</section>
+
+<div class="note"><b>Before fine-tuning a language model,</b> try the cheaper steps in order: a better instruction, a few examples in the prompt, retrieval of the facts the model lacks. Fine-tuning pays when you need a consistent format or style, a narrow task done many times, or a smaller and faster model. Evaluate every step on the same test set. The transformer itself is the subject of the LLM architecture course in this project.</div>
+
+<h3>Judging generated output</h3>
+<p class="plain">A classifier's answer is right or wrong, and counting is enough. A generated text is like an essay. It can be right in a thousand wordings, and wrong because of one word. There are five ways of marking such essays, from cheap and crude to expensive and reliable.</p>
+<table class="t">
+ <tr><th>Family</th><th>Examples</th><th>Strength</th><th>Blind spot</th></tr>
+ <tr><td>Exact and structural checks</td><td>Exact match, valid JSON, required fields, unit tests for generated code</td><td>Cheap and objective</td><td>Only for outputs with one correct form</td></tr>
+ <tr><td>Overlap with a reference</td><td>Token F1, ROUGE, BLEU</td><td>Cheap and reproducible</td><td>Sees the wording and misses the meaning</td></tr>
+ <tr><td>Learned similarity</td><td>Cosine of sentence embeddings, BERTScore, COMET</td><td>Recognises paraphrases</td><td>Negation and small factual errors</td></tr>
+ <tr><td>A model as judge</td><td>A language model that applies a rubric, or picks the better of two answers</td><td>Any criterion you can describe: faithfulness, completeness, tone</td><td>Has biases of its own; must be checked against people</td></tr>
+ <tr><td>People</td><td>Expert ratings, preference tests, task success</td><td>The standard that all others are measured against</td><td>Slow, costly, and noisy without guidelines</td></tr>
+</table>
+<p>The overlap measures compare a generated text, the candidate, with a text that is known to be good, the reference. They only count shared words. Three of them are in common use.</p>
+
+<div class="fx">
+ <h4>Token F1: how many words do the two texts share?</h4>
+ <div class="eq">\T{P}{P} = \frac{\T{ov}{\text{shared}}}{\T{c}{|\text{candidate}|}}</div>
+ <div class="eq">\T{R}{R} = \frac{\T{ov}{\text{shared}}}{\T{r}{|\text{reference}|}}</div>
+ <div class="eq">F_1 = \frac{2\, \T{P}{P}\, \T{R}{R}}{\T{P}{P} + \T{R}{R}}</div>
+ <p class="say"><b>Read it as:</b> “precision is the share of the candidate's words that also occur in the reference; recall is the share of the reference's words that occur in the candidate; F1 combines the two as in unit 5”.</p>
+ <dl>
+  <dt data-t="ov">\text{shared}</dt><dd><b>The number of words the two texts have in common.</b> A word that occurs twice in one text and once in the other counts once.</dd>
+  <dt data-t="c">|\text{candidate}|</dt><dd><b>The number of words of the candidate,</b> the generated text. The bars mean “number of”.</dd>
+  <dt data-t="r">|\text{reference}|</dt><dd><b>The number of words of the reference,</b> the text known to be good.</dd>
+  <dt data-t="P">P</dt><dd><b>Precision:</b> low when the candidate contains much that the reference does not.</dd>
+  <dt data-t="R">R</dt><dd><b>Recall:</b> low when the candidate leaves out much of the reference.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Reference: “You should do it.” Candidate: “You should never do it.” Shared words: 4. Precision: \(4/5 = 0.8\). Recall: \(4/4 = 1\). \(F_1 = 2 \cdot 0.8 \cdot 1 / 1.8 = 0.89\). A high score for a sentence that says the opposite. People rated the similarity of this pair 1 on a scale from 0 to 5.</p></div>
+</div>
+
+<div class="fx">
+ <h4>ROUGE-L: shared words in the same order</h4>
+ <div class="eq">\T{P}{P} = \frac{\T{lcs}{\mathrm{LCS}}}{|\text{candidate}|}</div>
+ <div class="eq">\T{R}{R} = \frac{\T{lcs}{\mathrm{LCS}}}{|\text{reference}|}</div>
+ <div class="eq">\text{ROUGE-L} = \frac{2\, \T{P}{P}\, \T{R}{R}}{\T{P}{P} + \T{R}{R}}</div>
+ <p class="say"><b>Read it as:</b> “the same as token F1, but count only the words of the longest sequence that both texts contain in the same order”.</p>
+ <dl>
+  <dt data-t="lcs">\mathrm{LCS}</dt><dd><b>The length of the longest common subsequence:</b> the largest number of words that appear in both texts in the same order, with gaps allowed between them.</dd>
+  <dt data-t="P">P</dt><dd><b>The share of the candidate</b> that this sequence covers.</dd>
+  <dt data-t="R">R</dt><dd><b>The share of the reference</b> that it covers.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Reference: “police kill the gunman”. Candidate: “police killed the gunman”. The longest common sequence is “police … the gunman”, 3 words. \(P = R = 3/4\), so ROUGE-L is 0.75. Had the candidate been “the gunman kill police”, all four words would be shared and token F1 would be 1, while the longest sequence in the same order has only 2 words and ROUGE-L drops to 0.5. Word order matters to this measure.</p></div>
+</div>
+
+<div class="fx">
+ <h4>BLEU: shared sequences of one to four words</h4>
+ <div class="eq">\mathrm{BLEU} = \T{bp}{\mathrm{BP}} \cdot\nobreak \T{geo}{\exp\Bigl( \frac{1}{4} \sum_{n=1}^{4} \log \T{p}{p_n} \Bigr)}</div>
+ <div class="eq">\T{bp}{\mathrm{BP}} = \min\bigl(1,\ e^{\,1 - |\text{reference}| / |\text{candidate}|}\bigr)</div>
+ <p class="say"><b>Read it as:</b> “a kind of average of four precisions, for sequences of one, two, three and four words, times a penalty for candidates that are shorter than the reference”.</p>
+ <dl>
+  <dt data-t="p">p_n</dt><dd><b>The precision for sequences of \(n\) words (n-grams):</b> the share of the candidate's \(n\)-word sequences that also occur in the reference. \(p_1\) is about single words, \(p_4\) about four words in a row.</dd>
+  <dt data-t="geo">\exp\bigl(\frac{1}{4} \sum \log p_n\bigr)</dt><dd><b>The geometric mean of the four precisions:</b> multiply them and take the fourth root. Written with logarithms it is “average the logarithms, then undo the logarithm”. If one of the four is near zero, the whole result is near zero.</dd>
+  <dt data-t="bp">\mathrm{BP}</dt><dd><b>The brevity penalty.</b> 1 when the candidate is at least as long as the reference, and less than 1 when it is shorter. Without it a one-word candidate could score perfectly.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Reference: “The medicine should be taken twice a day after meals.” Candidate: the same sentence with “week” in place of “day”. Of the candidate's 10 single words 9 are in the reference, of its 9 two-word sequences 7, of its 8 three-word sequences 5, of its 7 four-word sequences 4. Each count is raised by one above and below the fraction bar, a common correction for single sentences: \(10/11\), \(8/10\), \(6/9\) and \(5/8\). Their geometric mean is 0.74, and the penalty is 1 because the lengths are equal. BLEU: 0.74, for a text that would make a patient take the medicine a seventh as often as prescribed.</p></div>
+</div>
+
+<section class="lab" data-lab="score">
+ <h4>What overlap metrics see</h4>
+ <p class="sub">Words of the candidate that also occur in the reference are highlighted. The examples marked “rated by people” are sentence pairs from a public benchmark with a human similarity rating from 0 (unrelated) to 5 (same meaning). The two marked “constructed” were written for this lab. You can edit both texts. Data: STS Benchmark, English test set; metrics computed in your browser.</p>
+ <p class="try"><b>Try</b> the first two examples. “You should never do it” shares four of five words with “You should do it” and scores 0.89, while people rated the pair 1 of 5. “A woman is peeling a potato” shares no word with “The lady peeled the potatoe” and scores 0, while people rated it 4.75. Then change single words in the constructed dosing example and watch how little the scores move.</p>
+</section>
+
+<p class="plain" data-label="In plain words: checking the checkers">Is a marking scheme any good? Compare it with what people say. Take many pairs of sentences that people have rated for similarity, calculate the scheme's score for each pair, and see whether the scheme puts the pairs in the same order as the people did.</p>
+
+<div class="fx">
+ <h4>Rank correlation: do two lists agree on the order?</h4>
+ <div class="eq">\T{rho}{\rho} = 1 - \frac{6 \T{sum}{\sum_{i=1}^{n}} \T{d}{d_i^{\,2}}}{\T{n}{n\,(n^2 - 1)}}</div>
+ <p class="say"><b>Read it as:</b> “give every item its rank in each of the two lists; square the differences between the two ranks, add them up, scale, and subtract from one”. This is Spearman's rank correlation.</p>
+ <dl>
+  <dt data-t="d">d_i</dt><dd><b>The difference between the two ranks of item \(i\).</b> Ranking means: the smallest value gets rank 1, the next rank 2, and so on. An item that is 3rd by the human rating and 5th by the metric has \(d = -2\).</dd>
+  <dt data-t="sum">\sum_{i=1}^{n}</dt><dd><b>Add up over all \(n\) items.</b></dd>
+  <dt data-t="n">n\,(n^2 - 1)</dt><dd><b>A scaling term</b> that depends only on the number of items. Together with the 6 it makes the result run from −1 to 1.</dd>
+  <dt data-t="rho">\rho</dt><dd><b>The rank correlation,</b> the Greek letter rho. 1: the two lists put the items in exactly the same order. 0: no relation. −1: exactly the reverse order. The formula holds when no two items share a rank; with ties the software uses a slightly more general version.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Five sentence pairs are ranked 1, 2, 3, 4, 5 by people and 2, 1, 3, 5, 4 by a metric. Differences: −1, 1, 0, −1, 1. Squares: 1, 1, 0, 1, 1, sum 4. \(\rho = 1 - 6 \cdot 4 / (5 \cdot 24) = 0.8\). On the 1,379 real pairs below, token F1 reaches 0.56, ROUGE-L 0.54 and BLEU 0.38.</p></div>
+</div>
+
+<section class="lab" data-lab="sts" data-wide>
+ <h4>Do the metrics agree with people?</h4>
+ <p class="sub">Each dot is one of 1,379 sentence pairs. Horizontal: the mean rating that people gave to the similarity of the two sentences. Vertical: the chosen metric for the same pair. Hover over a dot to read the pair. Data: STS Benchmark (Cer and others, 2017), English test set.</p>
+ <p class="try"><b>Try</b> the three metrics. The cloud rises, and it is wide: among pairs that people rated 4 or higher, token F1 ranges from 0 to 1. Look at the lower right corner (same meaning, different words) and the upper left (same words, different meaning).</p>
+</section>
+
+<figure data-fig="rho"><figcaption><b>Rank correlation with the human ratings on the 1,379 test pairs.</b> Blue: computed in this unit. Averaged word vectors do worse than counting shared words, because the average of many word vectors blurs a sentence. Hollow bars are published results on the same test set for sentence encoders (Reimers and Gurevych, 2019): models trained on other data, and models fine-tuned on the 5,749 training pairs of this benchmark. The best metric is itself a fine-tuned model.</figcaption></figure>
+
+<h3>Using a model as judge</h3>
+<p class="plain">A language model can read an answer and mark it against a list of criteria, as a teacher would. That reaches things no word-counting can: is the answer faithful to the source, is it complete, is the tone right? But the marker is itself a model with habits and blind spots. Before trusting its marks, compare a sample of them with the marks of people.</p>
+<p>A language model can grade answers against criteria that no formula captures. Treat it as a measuring instrument that needs calibration.</p>
+<ul>
+ <li><b>Write a rubric.</b> Name the criteria, define each point of the scale, and ask for the reasoning before the verdict.</li>
+ <li><b>Prefer comparisons.</b> “Which of these two answers is better?” is more reliable than a score from 1 to 10. Present the pair in both orders.</li>
+ <li><b>Validate against people.</b> Have experts rate 50 to 200 items and report how often the judge agrees with them. Repeat when the judge model or its prompt changes.</li>
+ <li><b>Know the biases.</b> Judges tend to favour the first option, longer answers, and text from their own model family.</li>
+ <li><b>Freeze the test set.</b> Version it, never tune prompts on it, and keep a second set for the final check (unit 6).</li>
+</ul>
+
+<h3>How many test cases?</h3>
+<p class="plain">“Our assistant answers 80% of the questions correctly” is a poll result, like every score in this course, and its margin depends on how many questions were asked. With thirty questions the true rate may just as well be 66% or 94%.</p>
+<p>A pass rate measured on \(n\) cases is an estimate with an uncertainty (unit 6).</p>
+
+<div class="fx">
+ <h4>The margin of a pass rate</h4>
+ <div class="eq">\T{m}{\text{margin}} = \T{z}{1.96} \cdot\nobreak \T{se}{\sqrt{\frac{\T{p}{p}\,(1 - \T{p}{p})}{\T{n}{n}}}}</div>
+ <p class="say"><b>Read it as:</b> “about two standard errors of the share”. The measured rate plus and minus this margin is the 95% interval.</p>
+ <dl>
+  <dt data-t="se">\sqrt{\frac{p(1 - p)}{n}}</dt><dd><b>The standard error of a share,</b> the formula of unit 6.</dd>
+  <dt data-t="p">p</dt><dd><b>The measured pass rate,</b> as a number between 0 and 1.</dd>
+  <dt data-t="n">n</dt><dd><b>The number of test cases.</b></dd>
+  <dt data-t="z">1.96</dt><dd><b>The number of standard errors that covers 95%</b> of a bell curve, usually rounded to 2.</dd>
+  <dt data-t="m" data-text>margin</dt><dd><b>Half the width of the 95% interval.</b></dd>
+ </dl>
+ <div class="ex"><p><b>With numbers,</b> for a pass rate of 80%. 30 cases: \(1.96 \cdot \sqrt{0.8 \cdot 0.2 / 30} = 0.14\), that is ±14 points. 100 cases: ±8. 300 cases: ±4.5. 1,000 cases: ±2.5. To halve the margin you need four times as many cases.</p></div>
+</div>
+
+<table class="t">
+ <tr><th>Test cases</th><th>30</th><th>100</th><th>300</th><th>1,000</th></tr>
+ <tr><td>95% interval around 80%</td><td>± 14 points</td><td>± 8 points</td><td>± 4.5 points</td><td>± 2.5 points</td></tr>
+</table>
+<p>Two prompts that differ by three points on 100 cases have not been shown to differ. Evaluate both on the same cases and bootstrap the difference (unit 6), which is far more sensitive than comparing two separate rates.</p>
+
+<div data-code="setup"></div>
+<div data-code="model"></div>
+<div data-code="tune"></div>
+<div data-code="curve"></div>
+<div data-code="metrics"></div>
+<div data-code="sts"></div>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>Text classification with few labels.</b> Tickets, e-mails, free-text fields: embed with a pretrained encoder, fit a probe, and compare with TF-IDF. Move to LoRA when the probe stops improving with more labels.</li>
+  <li><b>House style and fixed formats.</b> When a language model must write in one structure every time, a LoRA adapter trained on a few hundred approved examples is often more reliable than a long prompt.</li>
+  <li><b>An evaluation set before the first prompt.</b> Collect 100 to 300 real cases with expected properties of a good answer. Every change of model, prompt or retrieval is then a measured comparison.</li>
+  <li><b>Layered checks in production.</b> Structural checks on every output, a model judge on a sample, people on a smaller sample and on everything the judge flags.</li>
+  <li><b>Numbers and negations.</b> Where a wrong dose, amount or “not” matters, add a targeted check: extract the figures and compare them, or ask a judge the specific question.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://arxiv.org/abs/2106.09685">Hu and others (2021), <i>LoRA: low-rank adaptation of large language models</i></a>.</li>
+ <li><a href="https://arxiv.org/abs/1801.06146">Howard and Ruder (2018), <i>Universal language model fine-tuning for text classification</i></a>: gradual unfreezing and layer-wise learning rates.</li>
+ <li><a href="https://aclanthology.org/D14-1162/">Pennington, Socher and Manning (2014), <i>GloVe: global vectors for word representation</i></a>: the pretrained vectors used here.</li>
+ <li><a href="https://aclanthology.org/P02-1040/">Papineni and others (2002), <i>BLEU: a method for automatic evaluation of machine translation</i></a>, and <a href="https://aclanthology.org/W04-1013/">Lin (2004), <i>ROUGE: a package for automatic evaluation of summaries</i></a>.</li>
+ <li><a href="https://arxiv.org/abs/1708.00055">Cer and others (2017), <i>SemEval-2017 task 1: semantic textual similarity</i></a>, the benchmark of the last lab, and <a href="https://arxiv.org/abs/1908.10084">Reimers and Gurevych (2019), <i>Sentence-BERT</i></a>.</li>
+ <li><a href="https://arxiv.org/abs/2306.05685">Zheng and others (2023), <i>Judging LLM-as-a-judge with MT-Bench and Chatbot Arena</i></a>: agreement of model judges with people, and their biases.</li>
+</ul>

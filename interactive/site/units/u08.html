@@ -1,0 +1,167 @@
+<p class="lede">The models so far learn a boundary between the classes directly. The classifiers of this unit take another route: they learn what each class looks like, and let a rule of probability draw the boundary. With strong assumptions they need very little data, which is why naive Bayes still sorts text decades after its central assumption was shown to be wrong.</p>
+<ul class="goals">
+ <li>Build a classifier from class densities and priors with Bayes' rule</li>
+ <li>Say what naive Bayes, LDA and QDA each assume, and what each assumption costs</li>
+ <li>Explain why naive Bayes ranks well but is overconfident</li>
+</ul>
+
+<section class="start">
+ <h3>The idea in everyday terms</h3>
+ <p>A message arrives that contains the word “prize”. Is it spam? Two things matter. The first is the evidence: how typical is this word for spam, compared with ordinary messages? The second is easy to forget: how common is spam in the first place? Doctors learn the same lesson as “when you hear hoofbeats, think of horses, not zebras”. A symptom that fits a rare disease perfectly is still more often caused by a common one. Bayes' rule is the exact recipe for combining the two: how well the evidence fits each explanation, and how common each explanation is.</p>
+ <p>A classifier built this way first paints a portrait of every class from the training data: this is what Adelie penguins look like, this is what Gentoo penguins look like. For a new bird it asks which portrait fits better, and weighs the answer by how common each species is. The models of this unit differ only in how detailed a portrait they allow. The data are the penguins again, and 5,574 text messages that are labelled as spam or as ordinary (“ham”).</p>
+ <div class="kw" data-terms="Bayes' rule|prior|likelihood|posterior|conditional probability|normal distribution|independent|naive Bayes"></div>
+</section>
+
+<h3>Bayes' rule turns portraits of the classes into a classifier</h3>
+<p class="plain">Suppose you know two things for every class: how common it is, and how well a given observation fits it. Multiply the two for each class. The class with the largest product is the most probable one, and dividing each product by the sum of all products turns them into probabilities.</p>
+<p>In symbols: for each class \(k\) you know how its feature values are distributed, written \(p(x \mid y = k)\), and how common the class is, \(P(y = k)\). Bayes' rule then gives the probability of each class for a new case \(x\).</p>
+
+<div class="fx">
+ <h4>Bayes' rule</h4>
+ <div class="eq">\T{post}{P(y = k \mid x)} = \frac{\T{lik}{p(x \mid y = k)} \cdot\nobreak \T{prior}{P(y = k)}}{\T{norm}{\sum_{j=1}^{K} p(x \mid y = j) \cdot\nobreak P(y = j)}}</div>
+ <p class="say"><b>Read it as:</b> “the probability of class k given the observation equals how well the observation fits class k, times how common class k is, divided by the same product added up over all classes”.</p>
+ <dl>
+  <dt data-t="post">P(y = k \mid x)</dt><dd><b>The posterior:</b> the probability that the case belongs to class \(k\), after seeing its features \(x\). The bar reads “given”. This is what the classifier reports.</dd>
+  <dt data-t="lik">p(x \mid y = k)</dt><dd><b>The likelihood:</b> how well the observed features fit class \(k\). It answers “if this were a class-k case, how plausible would these values be?”. It comes from the portrait of the class.</dd>
+  <dt data-t="prior">P(y = k)</dt><dd><b>The prior:</b> how common class \(k\) is before looking at the features. Usually the share of the class in the training data.</dd>
+  <dt data-t="norm">\sum_{j=1}^{K} p(x \mid y = j) \cdot P(y = j)</dt><dd><b>The same product for every class, added up.</b> \(K\) is the number of classes and \(j\) counts through them. Dividing by this sum makes the posteriors of all classes add up to 1.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Of 100 messages, 20 are spam and 80 are ham: the priors are 0.2 and 0.8. The word “prize” occurs in 12 of the 20 spam messages and in 4 of the 80 ham messages: the likelihoods are \(12/20 = 0.6\) and \(4/80 = 0.05\). For a message with the word: spam \(0.6 \cdot 0.2 = 0.12\), ham \(0.05 \cdot 0.8 = 0.04\). Posterior of spam: \(0.12 / (0.12 + 0.04) = 0.75\). You can check it by counting: 16 messages contain the word, 12 of them are spam. The numbers are made up; the lab below uses the real messages.</p></div>
+</div>
+
+<p>Everything now depends on the portrait, that is on how the feature values of a class are described. The classical choice describes each class by a bell curve.</p>
+
+<div class="fx">
+ <h4>The bell curve: how well a value fits a class</h4>
+ <div class="eq">p(x \mid\nobreak y =\nobreak k) = \T{scale}{\frac{1}{\sigma_k \sqrt{2\pi}}}\; \T{exp}{\exp}\!\Bigl( -\frac{\T{dist}{(x - \mu_k)^2}}{\T{var}{2\,\sigma_k^{2}}} \Bigr)</div>
+ <p class="say"><b>Read it as:</b> “the fit is highest when the value equals the mean of the class, and falls off the further the value lies from that mean, measured in standard deviations of the class”. This is the normal distribution, also called Gaussian.</p>
+ <dl>
+  <dt>\mu_k</dt><dd><b>The mean of the feature within class \(k\),</b> the Greek letter mu. The centre of the bell.</dd>
+  <dt>\sigma_k</dt><dd><b>The standard deviation of the feature within class \(k\),</b> the Greek letter sigma. The width of the bell.</dd>
+  <dt data-t="dist">(x - \mu_k)^2</dt><dd><b>The squared distance of the value from the class mean.</b></dd>
+  <dt data-t="var">2\,\sigma_k^{2}</dt><dd><b>Twice the variance of the class.</b> Dividing by it measures the distance in units of the class's own spread: 3 mm is far for a class that varies by 1 mm and near for one that varies by 5 mm.</dd>
+  <dt data-t="exp">\exp(-\dots)</dt><dd><b>The exponential function of a negative number.</b> It equals 1 when the distance is zero and shrinks quickly towards 0 as the distance grows. This gives the bell its shape.</dd>
+  <dt data-t="scale">\frac{1}{\sigma_k \sqrt{2\pi}}</dt><dd><b>A scaling factor</b> that makes the area under the bell equal to 1. \(\pi\) is the circle number 3.14. A narrow bell is tall, a wide one is flat.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> The bills of the 109 Adelie penguins in the training data are 38.75 mm long on average, with a standard deviation of 2.42 mm. A bill of 39 mm is typical for an Adelie: the formula gives 0.164. A bill of 44 mm lies \((44 - 38.75)/2.42 = 2.2\) standard deviations above the mean, and the fit drops to 0.016, a tenth. The result is called a density. It can be compared between classes, and it becomes a probability only inside Bayes' rule.</p></div>
+</div>
+
+<p>With several features a portrait needs more than a mean and a width per feature. It also has to say how the features hang together within a class, for example that birds with longer bills tend to have deeper bills. The number that expresses this for a pair of features is called a covariance. The three classical models differ in how much of this they allow.</p>
+<div class="scroll"><table class="t">
+ <tr><th>Model</th><th>Each class is a bell-shaped cloud with</th><th>Boundary</th><th class="n">Parameters, d = 30, K = 2</th></tr>
+ <tr><td>QDA</td><td>its own mean and its own full table of covariances: any size, shape and tilt</td><td>curved (quadratic)</td><td class="n">990</td></tr>
+ <tr><td>LDA</td><td>its own mean, one table of covariances shared by all classes: same shape and tilt for all</td><td>straight</td><td class="n">525</td></tr>
+ <tr><td>Gaussian naive Bayes</td><td>its own mean and variances; features independent within a class: no tilt at all</td><td>curved, axis-aligned</td><td class="n">120</td></tr>
+</table></div>
+
+<div class="fx">
+ <h4>The naive step: treat the features as unrelated and multiply</h4>
+ <div class="eq">\T{joint}{p(x \mid y = k)} = \T{prod}{\prod_{j=1}^{d}} \T{one}{p(x_j \mid y = k)}</div>
+ <p class="say"><b>Read it as:</b> “the fit of the whole case to class k is the product of the fits of its single features”.</p>
+ <dl>
+  <dt data-t="joint">p(x \mid y = k)</dt><dd><b>The fit of all features together</b> to class \(k\): the likelihood that Bayes' rule needs.</dd>
+  <dt data-t="prod">\prod_{j=1}^{d}</dt><dd><b>“Multiply for all features.”</b> The capital Greek letter pi is the product sign. It works like the sum sign, with multiplying in place of adding, for feature 1 up to feature \(d\).</dd>
+  <dt data-t="one">p(x_j \mid y = k)</dt><dd><b>The fit of feature \(j\) alone</b> to class \(k\), for example one bell curve per feature.</dd>
+ </dl>
+ <div class="ex"><p><b>Why “naive”.</b> Multiplying is correct only if the features are independent within a class, which they rarely are. The assumption saves the model from estimating any covariance, so it needs very few numbers and stays usable even with more features than rows.</p>
+ <p><b>With numbers.</b> A bird has a bill 44 mm long and 17.5 mm deep. Fit of the length: Adelie 0.0157, Chinstrap 0.0413, Gentoo 0.0647. Fit of the depth: Adelie 0.261, Chinstrap 0.246, Gentoo 0.0169. Products: Adelie \(0.0157 \cdot 0.261 = 0.0041\), Chinstrap \(0.0413 \cdot 0.246 = 0.0102\), Gentoo \(0.0647 \cdot 0.0169 = 0.0011\). Now Bayes' rule with the priors 0.438, 0.205 and 0.357: \(0.0041 \cdot 0.438 = 0.0018\), \(0.0102 \cdot 0.205 = 0.0021\), \(0.0011 \cdot 0.357 = 0.0004\). Divided by their sum, 0.0043: Adelie 0.42, Chinstrap 0.49, Gentoo 0.09. The bird is most probably a Chinstrap, although Chinstraps are the rarest species: here the evidence outweighs the prior.</p></div>
+</div>
+
+<div class="fx">
+ <h4>How many numbers each portrait needs</h4>
+ <div class="eq">\text{naive Bayes: }\; \T{K}{K} \cdot\nobreak 2\,\T{d}{d}</div>
+ <div class="eq">\text{LDA: }\; \T{K}{K}\,\T{d}{d} + \T{cov}{\tfrac{d(d+1)}{2}}</div>
+ <div class="eq">\text{QDA: }\; \T{K}{K}\Bigl(\T{d}{d} +\nobreak \T{cov}{\tfrac{d(d+1)}{2}}\Bigr)</div>
+ <p class="say"><b>Read them as:</b> “a mean and a variance per feature and class”; “a mean per feature and class, plus one shared table of covariances”; “a mean per feature and a table of covariances for every class”.</p>
+ <dl>
+  <dt data-t="K">K</dt><dd><b>The number of classes.</b></dd>
+  <dt data-t="d">d</dt><dd><b>The number of features.</b></dd>
+  <dt data-t="cov">\tfrac{d(d+1)}{2}</dt><dd><b>The size of a table of covariances:</b> one variance per feature and one covariance per pair of features. It grows with the square of the number of features.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> For the breast-cancer data, \(d = 30\) and \(K = 2\): naive Bayes \(2 \cdot 60 = 120\) numbers, LDA \(60 + 465 = 525\), QDA \(2 \cdot (30 + 465) = 990\). Every one of these numbers has to be estimated from the training rows. Fewer numbers mean a steadier model (lower variance) that can express less (more bias).</p></div>
+</div>
+
+<section class="lab" data-lab="gauss">
+ <h4>Three assumptions about the shape of a class</h4>
+ <p class="sub">Each ellipse covers about 95% of a fitted class density; the shading shows the resulting posterior. The prior slider changes how common Chinstrap penguins are assumed to be, without refitting anything. Data: Palmer penguins, 249 training and 84 test birds.</p>
+ <p class="try"><b>Try</b> naive Bayes: its ellipses cannot tilt, although the birds of each species clearly lie along a diagonal. LDA forces one common shape on all three species and gets straight borders. Then raise the Chinstrap prior and watch its region grow: when a class is more common, less evidence is needed to predict it.</p>
+</section>
+
+<p>On all four penguin measurements the ranking is as the table suggests: naive Bayes reaches 97.0% in 10-fold cross-validation, LDA 98.5%, QDA and logistic regression 98.8%. The independence assumption costs naive Bayes about two points, because within a species a longer bill goes with a longer flipper and the model counts that evidence twice.</p>
+
+<h3>Naive Bayes for text</h3>
+<p class="plain">For text, the “features” are simply how often each word occurs in the message. From the training messages the model learns, for every word, how much more often it appears in spam than in ordinary messages. To judge a new message it starts from how common spam is and then lets every word push the verdict up or down a little.</p>
+<p>A message is reduced to its word counts. Each class has a probability for every word in the vocabulary, estimated from how often the word occurs in that class. Assuming that words occur independently given the class, the evidence of a message is a sum over its words. The sum comes from taking the logarithm of Bayes' rule, which turns its products into additions.</p>
+
+<div class="fx">
+ <h4>The verdict on a message, word by word</h4>
+ <div class="eq">\T{lo}{\text{log-odds}(\text{spam} \mid \text{message})} = \T{prior}{\log \frac{P(\text{spam})}{P(\text{ham})}} + \T{sum}{\sum_{w}} \T{n}{n_w} \cdot\nobreak \T{word}{\log \frac{P(w \mid \text{spam})}{P(w \mid \text{ham})}}</div>
+ <p class="say"><b>Read it as:</b> “start from the log-odds of spam before reading the message, then add, for every word, its count times the logarithm of how much more likely the word is in spam than in ham”.</p>
+ <dl>
+  <dt data-t="lo" data-text>log-odds of spam</dt><dd><b>The result</b> on the log-odds scale of unit 5: 0 means 50:50, positive means spam is more likely. The S-curve of unit 5 turns it into a probability.</dd>
+  <dt data-t="prior">\log \frac{P(\text{spam})}{P(\text{ham})}</dt><dd><b>The starting point:</b> the log-odds of spam among all messages, before any word is read. It is negative when spam is the rarer class.</dd>
+  <dt data-t="sum">\sum_{w}</dt><dd><b>Add up over the words \(w\)</b> of the vocabulary.</dd>
+  <dt data-t="n">n_w</dt><dd><b>How often the word \(w\) occurs in the message.</b> Words that do not occur have a count of 0 and drop out.</dd>
+  <dt data-t="word">\log \frac{P(w \mid \text{spam})}{P(w \mid \text{ham})}</dt><dd><b>The evidence of one word:</b> how many times more likely it is to meet this word in spam than in ham, on the log scale. Positive for spam words, negative for ham words, zero for words that are equally common in both.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> 13.4% of the messages are spam, so the starting point is \(\log(0.134 / 0.866) = -1.87\). In the fitted model the word “claim” carries +5.5 and “prize” carries +5.4. For a message consisting of these two words: \(-1.87 + 5.5 + 5.4 = 9.03\). As a probability: \(1/(1 + e^{-9.03}) = 0.9999\). A single “he” (−4.0) in the same message would lower the log-odds to 5.03, still 0.99.</p></div>
+</div>
+
+<div class="fx">
+ <h4>The probability of a word in a class, with smoothing</h4>
+ <div class="eq">P(w \mid\nobreak \text{class}) = \frac{\T{c}{\text{count}(w)} + \T{a}{\alpha}}{\T{N}{N_{\text{class}}} + \T{a}{\alpha}\, \T{V}{V}}</div>
+ <p class="say"><b>Read it as:</b> “the number of times the word occurs in the class, plus a small amount, divided by all word occurrences in the class plus that small amount for every word of the vocabulary”.</p>
+ <dl>
+  <dt data-t="c">\text{count}(w)</dt><dd><b>How often the word occurs in all training messages of the class.</b></dd>
+  <dt data-t="N">N_{\text{class}}</dt><dd><b>The number of all word occurrences in the class.</b> Without the additions the formula would simply be the share of this word among all words of the class.</dd>
+  <dt data-t="a">\alpha</dt><dd><b>The smoothing constant,</b> the Greek letter alpha, usually 1. It acts as if every word had been seen \(\alpha\) extra times in every class. A word that never occurred in a class then gets a small probability in place of zero.</dd>
+  <dt data-t="V">V</dt><dd><b>The size of the vocabulary:</b> the number of different words, here 3,446. The \(\alpha\) added on top for every word is added below for all \(V\) words, so the probabilities still sum to 1.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> A word occurs 30 times among 15,000 word occurrences in spam and never among 50,000 word occurrences in ham; \(\alpha = 1\), \(V = 3{,}446\). Spam: \((30 + 1)/(15000 + 3446) = 0.00168\). Ham: \((0 + 1)/(50000 + 3446) = 0.0000187\). The evidence of the word is \(\log(0.00168 / 0.0000187) = 4.5\). Without smoothing the ham probability would be 0 and the logarithm minus infinity: this one word would veto “ham” no matter what the rest of the message says. The counts are made up.</p></div>
+</div>
+
+<section class="lab" data-lab="spam" data-wide>
+ <h4>Weigh a message word by word</h4>
+ <p class="sub">Type a message or pick an example. Each bar is one word's contribution to the log-odds of spam; the first bar is the prior. Words outside the 3,446-word vocabulary are ignored. Data: SMS Spam Collection, model fitted on 4,180 messages; your text stays in this page.</p>
+ <p class="try"><b>Try</b> the third example. “Call” and “free” are spam words, yet the message is classified as ham, because “me”, “when”, “you” and “are” each add evidence the other way. Then lower α to 0.01: rare words become decisive and the probabilities move further towards 0 and 1.</p>
+</section>
+
+<h3>Good ranking, overconfident probabilities</h3>
+<p class="plain">The model treats every word as a fresh, separate piece of evidence. Words that usually come together, like “prize” and “claim”, are really one piece of evidence counted twice. The verdict still points in the right direction, but the model is far too sure of it.</p>
+<p>Words are not independent. “Prize” and “claim” tend to appear together, and naive Bayes counts each as fresh evidence. The direction of the evidence is usually right, so the ranking is good; the amount is exaggerated, so the probabilities are pushed towards 0 and 1. In the code below naive Bayes makes fewer errors than logistic regression on the same word counts (23 against 29) and still has the worse log-loss (0.098 against 0.073): almost half of its errors are made with more than 95% confidence. If the probabilities are going to drive a decision, calibrate them first (unit 14).</p>
+
+<h3>Tune it</h3>
+<table class="t">
+ <tr><th>Setting</th><th>What it does</th><th>How to search</th></tr>
+ <tr><td><code>alpha</code> (MultinomialNB)</td><td>Smoothing. Small values let rare words decide; large values flatten all word probabilities.</td><td>A grid from 0.01 to 10 in equal multiplicative steps, scored by log-loss.</td></tr>
+ <tr><td><code>var_smoothing</code> (GaussianNB)</td><td>Adds a fraction of the largest variance to every variance for numerical stability.</td><td>Rarely needs changing; 1e-9 to 1e-6.</td></tr>
+ <tr><td><code>priors</code></td><td>Class frequencies assumed at prediction time.</td><td>Set them to the rates in real use when the training mix is not representative.</td></tr>
+ <tr><td><code>shrinkage</code> (LDA), <code>reg_param</code> (QDA)</td><td>Pull the estimated covariances towards a simpler table when features are many and rows few.</td><td><code>shrinkage="auto"</code>; a grid from 0 to 1 for QDA.</td></tr>
+ <tr><td>Text representation</td><td>Counts, yes/no presence or TF-IDF (counts that are scaled down for words occurring in many messages); single words or word sequences (n-grams); a minimum number of messages a word must occur in.</td><td>Part of the pipeline; cross-validate it with the model.</td></tr>
+</table>
+
+<div data-code="setup"></div>
+<div data-code="gauss"></div>
+<div data-code="spam"></div>
+<div data-code="words"></div>
+<div data-code="proba"></div>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>Text triage with few labels.</b> Routing support tickets, flagging adverse-event reports, sorting incoming mail. Naive Bayes trains in milliseconds on a few hundred examples per class and gives a baseline that a fine-tuned language model (unit 20) has to beat by enough to justify its cost.</li>
+  <li><b>Base rates that differ between training and use.</b> A model trained on a balanced sample and deployed where positives are 2% only needs new priors. Discriminative models have to be reweighted or recalibrated instead.</li>
+  <li><b>More features than rows.</b> Shrunken LDA and naive Bayes remain stable where logistic regression needs heavy regularisation, for example with spectra or expression profiles.</li>
+  <li><b>Streams.</b> The model is a table of counts, so it can be updated message by message with <code>partial_fit</code> without retraining.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://hastie.su.domains/ElemStatLearn/">Hastie, Tibshirani and Friedman</a>, sections 4.3 (linear and quadratic discriminant analysis) and 6.6.3 (naive Bayes).</li>
+ <li><a href="https://doi.org/10.1023/A:1007413511361">Domingos and Pazzani (1997), <i>On the optimality of the simple Bayesian classifier under zero-one loss</i></a>: why naive Bayes classifies well even when its probabilities are wrong.</li>
+ <li><a href="https://papers.nips.cc/paper/2020-on-discriminative-vs-generative-classifiers-a-comparison-of-logistic-regression-and-naive-bayes">Ng and Jordan (2001), <i>On discriminative vs. generative classifiers</i></a>: naive Bayes learns faster, logistic regression ends up better.</li>
+ <li><a href="https://scikit-learn.org/stable/modules/naive_bayes.html">scikit-learn user guide, <i>Naive Bayes</i></a>.</li>
+</ul>

@@ -1,0 +1,162 @@
+<p class="lede">A single tree is unsteady. Average several hundred trees that each saw a slightly different version of the data, and the unsteadiness averages out. The random forest is accurate with its default settings, cannot be overfitted by adding trees, and brings its own estimate of how good it is.</p>
+<ul class="goals">
+ <li>Explain why averaging decorrelated trees reduces variance</li>
+ <li>Use the out-of-bag error as a free validation estimate</li>
+ <li>Tell impurity-based from permutation importance, and know which one to trust</li>
+</ul>
+
+<section class="start">
+ <h3>The idea in everyday terms</h3>
+ <p>At a country fair in 1906, about eight hundred visitors guessed the weight of an ox. Most guesses were well off. The middle guess of the crowd missed the true weight by less than one per cent. The errors of many people cancel each other, as long as the people err in different directions. That condition matters: if everyone copies the guess of the same loud neighbour, the average of eight hundred guesses is no better than the neighbour.</p>
+ <p>A random forest applies this to decision trees. One tree is a moody expert, as unit 10 showed: change the data a little and it changes its mind. So the forest grows hundreds of trees and averages their answers. To keep the trees from all making the same mistakes, each one gets a different random selection of the training rows, and at every question it may only choose among a random handful of the features. Each single tree becomes a little worse through this. The crowd becomes better.</p>
+ <p>The data are the 1,128 molecules of unit 6, where the target is how well a molecule dissolves in water, and the telecom customers of unit 10.</p>
+ <div class="kw" data-terms="ensemble|random forest|bootstrap|bagging|variance|correlation|out-of-bag|feature importance"></div>
+</section>
+
+<h3>Bagging: average over bootstrap samples</h3>
+<p class="plain">To get many different trees from one dataset, give each tree its own lucky dip: draw as many rows as the dataset has, at random, putting each row back after it is drawn. Some rows are drawn twice or three times, others not at all. Every tree therefore learns from a slightly different picture of the same data, and their average is steadier than any one of them.</p>
+<p>Such a resample is called a bootstrap sample: \(n\) rows drawn from the \(n\) training rows with replacement.</p>
+
+<div class="fx">
+ <h4>How much of the data one bootstrap sample contains</h4>
+ <div class="eq">P(\text{row is in the sample}) = 1 - \T{miss}{\Bigl(1 - \T{one}{\frac{1}{n}}\Bigr)}^{\T{n}{n}}</div>
+ <p class="say"><b>Read it as:</b> “one minus the chance of being missed in every one of the n draws”.</p>
+ <dl>
+  <dt data-t="one">\frac{1}{n}</dt><dd><b>The chance that a particular row is picked in one draw,</b> when there are \(n\) rows to pick from.</dd>
+  <dt data-t="miss">\bigl(1 - \frac{1}{n}\bigr)</dt><dd><b>The chance that it is not picked in that draw.</b></dd>
+  <dt data-t="n">(\;)^n</dt><dd><b>To the power \(n\):</b> multiplied by itself for each of the \(n\) draws. This is the chance of being missed every single time.</dd>
+  <dt>1 - \dots</dt><dd><b>The opposite:</b> the chance of being picked at least once.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> For 10 rows: \(1 - 0.9^{10} = 1 - 0.349 = 0.651\). For the 1,128 molecules: \(1 - (1 - 1/1128)^{1128} = 0.632\). For any large dataset the value is close to 63%. So each tree sees about 63% of the rows, some of them several times, and never sees the other 37%. That left-out part becomes useful further down.</p></div>
+</div>
+
+<p><b>Bagging</b>, short for bootstrap aggregating, grows one deep tree on each of \(B\) bootstrap samples and averages their predictions.</p>
+
+<div class="fx">
+ <h4>The prediction of the forest: the average of its trees</h4>
+ <div class="eq">\T{yh}{\hat y} = \T{avg}{\frac{1}{B} \sum_{b=1}^{B}} \T{T}{T_b(x)}</div>
+ <p class="say"><b>Read it as:</b> “the prediction of the forest is the average of the predictions of its B trees”.</p>
+ <dl>
+  <dt data-t="yh">\hat y</dt><dd><b>The prediction of the forest</b> for the case \(x\).</dd>
+  <dt data-t="T">T_b(x)</dt><dd><b>The prediction of tree number \(b\)</b> for the same case. For a number it is the mean of the leaf the case lands in. For classification it is the share of each class in that leaf, and the forest averages these shares.</dd>
+  <dt data-t="avg">\frac{1}{B} \sum_{b=1}^{B}</dt><dd><b>The average over all trees.</b> \(B\) is the number of trees, a few hundred.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Five trees predict the solubility of a molecule as −2.1, −1.8, −2.6, −2.0 and −2.5. The forest answers \((-2.1 - 1.8 - 2.6 - 2.0 - 2.5)/5 = -2.2\). For a customer, three trees give churn probabilities of 0.9, 0.2 and 0.7; the forest says 0.6. The values are made up.</p></div>
+</div>
+
+<p>Each deep tree has low bias and high variance, and averaging attacks the variance. How well it works depends on how alike the trees are.</p>
+
+<div class="fx">
+ <h4>Why the trees must disagree</h4>
+ <div class="eq">\mathrm{Var}(\text{average of } B \text{ trees}) = \T{stay}{\T{rho}{\rho}\, \T{s}{\sigma^2}} + \T{go}{\frac{(1 - \T{rho}{\rho})\, \T{s}{\sigma^2}}{\T{B}{B}}}</div>
+ <p class="say"><b>Read it as:</b> “the variance of the average has two parts. The first is the correlation between the trees times the variance of one tree, and no number of trees removes it. The second shrinks as trees are added.”</p>
+ <dl>
+  <dt data-t="s">\sigma^2</dt><dd><b>The variance of a single tree:</b> how much its prediction changes from one training sample to another.</dd>
+  <dt data-t="rho">\rho</dt><dd><b>The correlation between the predictions of two trees,</b> the Greek letter rho. 1 means all trees say the same; 0 means their errors are unrelated.</dd>
+  <dt data-t="B">B</dt><dd><b>The number of trees.</b></dd>
+  <dt data-t="stay">\rho\, \sigma^2</dt><dd><b>The part that stays.</b> It is what the trees have in common. Only making the trees less alike reduces it.</dd>
+  <dt data-t="go">\frac{(1 - \rho)\, \sigma^2}{B}</dt><dd><b>The part that averaging removes.</b> It is divided by the number of trees and fades towards zero.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Set the variance of one tree to 1. With a correlation of 0.6 and 10 trees: \(0.6 + 0.4/10 = 0.64\). With 300 trees: \(0.6 + 0.4/300 = 0.601\). The extra 290 trees bought almost nothing. Lower the correlation to 0.3 and 300 trees give \(0.3 + 0.7/300 = 0.302\): half the variance. The values are made up to show the two parts.</p></div>
+</div>
+
+<p>More trees shrink the second part to nothing. The first part stays, so the trees have to be made less alike. A <b>random forest</b> does that by letting each split choose only among a random subset of the features. A strong feature can then no longer be the root of every tree. Each tree becomes a little worse and the average becomes better.</p>
+
+<section class="lab" data-lab="forest">
+ <h4>From one tree to two hundred</h4>
+ <p class="sub">A forest on bill length and depth. The large map is the average of the first trees; the three small maps are the first three individual trees. Data: Palmer penguins, 249 training and 84 test birds.</p>
+ <p class="try"><b>Try</b> 1, 10 and 200 trees: the jagged map of a single tree turns into smooth borders with graded confidence. Then switch off the randomness: all two hundred trees are identical, and averaging them changes nothing. The forest works because its trees disagree.</p>
+</section>
+
+<p>On the solubility data the steps are worth these amounts in 5-fold RMSE: one deep tree 1.07, three hundred bagged trees 0.85, a forest that tries a third of the features at each split 0.83.</p>
+
+<h3>Out-of-bag error: validation for free</h3>
+<p class="plain">Every tree has never seen about a third of the rows. For those rows the tree is a fair examiner. So each row can be judged by the trees that did not train on it, and the forest gets an honest score without any data being set aside.</p>
+<p>Every tree leaves out about 37% of the rows. To judge the forest on row \(i\), average only the trees that never saw row \(i\).</p>
+
+<div class="fx">
+ <h4>The out-of-bag prediction</h4>
+ <div class="eq">\T{yh}{\hat y_i^{\,\mathrm{OOB}}} = \frac{1}{\T{size}{|B_i|}} \T{sum}{\sum_{b \,\in\, B_i}} \T{T}{T_b(x_i)}</div>
+ <p class="say"><b>Read it as:</b> “the out-of-bag prediction for row i is the average over those trees whose bootstrap sample did not contain row i”.</p>
+ <dl>
+  <dt data-t="yh">\hat y_i^{\,\mathrm{OOB}}</dt><dd><b>The out-of-bag prediction for training row \(i\).</b> The raised letters OOB are a label and have nothing to do with a power.</dd>
+  <dt data-t="sum">\sum_{b \in B_i}</dt><dd><b>Add up over the trees in \(B_i\),</b> the set of trees that never saw row \(i\).</dd>
+  <dt data-t="size">|B_i|</dt><dd><b>The number of trees in that set.</b> The bars mean “size of”.</dd>
+  <dt data-t="T">T_b(x_i)</dt><dd><b>The prediction of tree \(b\) for row \(i\).</b></dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> In a forest of 300 trees, a row is left out by about \(0.37 \cdot 300 = 111\) trees. Its out-of-bag prediction is the average of those 111 trees. Comparing these predictions with the true values over all rows gives the out-of-bag error.</p></div>
+</div>
+
+<p>The out-of-bag (OOB) predictions behave like cross-validated ones, at no extra cost. In the code below the OOB RMSE settles at 0.82 from fifty trees on; 5-fold cross-validation of the same forest gives 0.83. The OOB curve is also how you choose the number of trees: add trees until it is flat. More trees never make the forest worse. They only cost time and memory.</p>
+
+<h3>Which features matter? Two answers that can disagree</h3>
+<p class="plain">People want to know what the model relies on. There are two ways to ask. The cheap way counts how much each feature was used while the trees were built. The honest way takes the finished model, scrambles one column of fresh data, and measures how much worse the predictions get. The cheap way can be fooled; the honest way cannot be fooled in the same manner.</p>
+
+<div class="fx">
+ <h4>Impurity-based importance: how much a feature was used in building the trees</h4>
+ <div class="eq">\T{imp}{\text{importance}_j} \;\propto\; \T{sum}{\sum_{\text{splits on } j}} \T{w}{\frac{n_{\text{node}}}{n}} \cdot\nobreak \T{g}{\text{gain}}</div>
+ <p class="say"><b>Read it as:</b> “the importance of feature j is proportional to the gains of all splits that used it, each weighted by the share of rows that passed through the split”.</p>
+ <dl>
+  <dt data-t="imp">\text{importance}_j</dt><dd><b>The importance of feature number \(j\).</b> The sign \(\propto\) reads “is proportional to”: at the end all importances are divided by their total, so that they add up to 1.</dd>
+  <dt data-t="sum">\sum_{\text{splits on } j}</dt><dd><b>Add up over every split, in every tree, that asks about feature \(j\).</b></dd>
+  <dt data-t="g">\text{gain}</dt><dd><b>The impurity reduction of the split,</b> as defined in unit 10. It is measured on the training rows.</dd>
+  <dt data-t="w">\frac{n_{\text{node}}}{n}</dt><dd><b>The share of all training rows that reached the node.</b> A split near the root counts fully, one deep down only a little.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Feature A is used at the root (all rows, gain 0.20) and in a node reached by 30% of the rows (gain 0.10): \(1 \cdot 0.20 + 0.3 \cdot 0.10 = 0.23\). Feature B is used once, in a node with 70% of the rows and a gain of 0.05: \(0.035\). Divided by their total, 0.265: A 0.87, B 0.13. The values are made up.</p></div>
+</div>
+
+<div class="fx">
+ <h4>Permutation importance: how much worse the model gets without the feature</h4>
+ <div class="eq">\T{imp}{\text{importance}_j} = \T{s}{s} - \T{sp}{s_{\,j \text{ shuffled}}}</div>
+ <p class="say"><b>Read it as:</b> “the score of the model on held-out data, minus its score on the same data after the values of column j were shuffled among the rows”.</p>
+ <dl>
+  <dt data-t="s">s</dt><dd><b>The score of the fitted model on held-out data,</b> for example the test AUC.</dd>
+  <dt data-t="sp">s_{\,j \text{ shuffled}}</dt><dd><b>The score after shuffling column \(j\).</b> Shuffling keeps the values of the column and destroys their connection to the rows. If the model needs the feature, its predictions get worse.</dd>
+  <dt data-t="imp">\text{importance}_j</dt><dd><b>The drop in the score.</b> Zero, or slightly negative by chance, means the model does not rely on the feature for new data. The shuffling is repeated several times and averaged.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> The churn forest of the code below has a test AUC of 0.833. With the contract type shuffled the AUC falls by 0.051, to 0.782: the largest drop of all features. With the added noise column shuffled it changes by 0.000. Impurity-based importance had ranked that noise column fourth.</p></div>
+</div>
+
+<section class="lab" data-lab="imp">
+ <h4>A column of noise that looks important</h4>
+ <p class="sub">A 300-tree forest predicting churn. Two columns were added: <b>noise_number</b>, random normal values, and <b>noise_category</b>, a random label with three levels. Neither can carry information. Data: telco churn, 5,282 training and 1,761 test customers; <b>the two noise columns are simulated</b>; computed with scikit-learn.</p>
+ <p class="try"><b>Try</b> the three importance measures with a minimum leaf size of 1. Impurity-based importance ranks the numeric noise column fourth of 21. Permutation importance on test data puts it at zero. Then set the leaf size to 20: the artefact shrinks, and the test AUC improves.</p>
+</section>
+<p>The explanation is in the depth of the trees. With a leaf size of one, each tree keeps splitting until its leaves are pure, and near the bottom it splits nodes of a few customers on whatever feature offers many distinct thresholds. A column of random decimal numbers offers thousands. Those splits reduce training impurity, so they are counted, although they are pure memorisation: the training AUC of this forest is 1.000 and its test AUC 0.833. Use permutation importance on held-out data when the ranking will be shown to anyone, and read unit 15 for what it does with correlated features.</p>
+
+<h3>Tune it</h3>
+<table class="t">
+ <tr><th>Setting</th><th>What it does</th><th>How to search</th></tr>
+ <tr><td><code>n_estimators</code></td><td>The number of trees. More trees lower the variance of the average. No risk of overfitting; the cost grows in proportion.</td><td>300 to 1,000; stop where the OOB curve is flat.</td></tr>
+ <tr><td><code>max_features</code></td><td>Features tried at each split. Fewer means more diverse trees.</td><td><code>"sqrt"</code> (the square root of the number of features) for classification; 0.3, 0.5 and 1.0 for regression.</td></tr>
+ <tr><td><code>min_samples_leaf</code></td><td>Regularises every tree and smooths the probabilities.</td><td>1, 5, 20. Helped on churn (test AUC 0.845 against 0.833), hurt on solubility.</td></tr>
+ <tr><td><code>max_samples</code></td><td>Size of each bootstrap sample. Smaller is faster and more diverse.</td><td>0.5 to 1.0 on large data.</td></tr>
+ <tr><td><code>class_weight</code></td><td>Reweights classes within each bootstrap sample.</td><td><code>"balanced_subsample"</code> for imbalanced targets; unit 14.</td></tr>
+</table>
+<div class="note"><p><b>Forests are forgiving.</b> The defaults are usually within a few percent of the tuned optimum. That makes a forest the right first serious model on a new tabular problem, and it means tuning effort is better spent on gradient boosting (unit 12).</p></div>
+
+<div data-code="setup"></div>
+<div data-code="bag"></div>
+<div data-code="oob"></div>
+<div data-code="leaf"></div>
+<div data-code="imp"></div>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>First model on a new table.</b> No scaling, no encoding beyond integer codes, tolerant of outliers and irrelevant columns, and an OOB score within a minute. If the forest finds nothing, more elaborate models rarely will.</li>
+  <li><b>Structure–property models.</b> Forests on molecular descriptors or fingerprints have been a standard in chemistry for two decades because they cope with many correlated, partly irrelevant descriptors.</li>
+  <li><b>A rough uncertainty signal.</b> The spread of the individual tree predictions for one row is large where the forest is unsure. It is not a calibrated interval, but it ranks predictions by reliability.</li>
+  <li><b>Where not to use it.</b> A forest cannot predict beyond the range of targets it was trained on, so it fails on trends. It is also bulky: hundreds of deep trees are slow to serve under tight latency limits.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://doi.org/10.1023/A:1010933404324">Breiman (2001), <i>Random forests</i></a>: the original paper, including out-of-bag estimation and permutation importance.</li>
+ <li><a href="https://doi.org/10.1186/1471-2105-8-25">Strobl, Boulesteix, Zeileis and Hothorn (2007), <i>Bias in random forest variable importance measures</i></a>: why impurity importance favours features with many values.</li>
+ <li><a href="https://scikit-learn.org/stable/auto_examples/inspection/plot_permutation_importance.html">scikit-learn example, <i>Permutation importance vs random forest feature importance (MDI)</i></a>: the experiment of the second lab on another dataset.</li>
+ <li><a href="https://hastie.su.domains/ElemStatLearn/">Hastie, Tibshirani and Friedman</a>, chapter 15.</li>
+</ul>

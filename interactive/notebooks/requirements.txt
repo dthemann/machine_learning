@@ -1,0 +1,16 @@
+# Versions the notebooks were built and executed with are listed in README.md.
+numpy>=2.3
+pandas>=3.0
+scipy>=1.16
+scikit-learn>=1.9
+matplotlib>=3.10
+lightgbm>=4.6
+xgboost>=3.0
+shap>=0.50
+optuna>=4.5
+imbalanced-learn>=0.14
+umap-learn>=0.6
+statsmodels>=0.15
+torch>=2.6
+jupyterlab
+ipywidgets

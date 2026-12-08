@@ -1,0 +1,207 @@
+<p class="lede">Linear regression draws the straight line that fits a cloud of points best. It is the simplest model for predicting a number, and the place where the usual ways of measuring error are easiest to understand.</p>
+<ul class="goals">
+ <li>Explain how a line is fitted by making the squared misses as small as possible, and say what a coefficient means</li>
+ <li>Choose between MAE, RMSE, median error and R² for a given purpose</li>
+ <li>Read a residual plot and spot what the model is missing</li>
+</ul>
+
+<section class="start">
+ <h3>The idea in everyday terms</h3>
+ <p>Suppose you want to estimate the price of a flat from its size. You look at flats that were sold and notice that every extra square metre adds roughly the same amount. Linear regression turns this observation into a rule: start from a base amount, then add a fixed amount per square metre. With more information, such as the floor and the age of the building, the rule adds one fixed amount per unit of each. The whole model is this short list of amounts.</p>
+ <p>Fitting the model means finding the amounts for which the rule misses the known prices as little as possible. This unit uses medical data in place of flats. For 442 people with diabetes we predict how far the disease has progressed after one year, from ten measurements taken today, such as body-mass index and blood pressure. Progression is a score between 25 and 346; higher means worse.</p>
+ <div class="kw" data-terms="target|feature|prediction|residual|coefficient|intercept|least squares|metric"></div>
+</section>
+
+<h3>Least squares: the line with the smallest squared misses</h3>
+<p class="plain">A straight line has two numbers you can turn: where it starts and how steeply it rises. For every person in the data the line makes a guess, and the guess is off by some amount. Least squares picks the one line for which these misses, squared and added up, are as small as possible.</p>
+<p>The model predicts by adding things up. It starts from a base value and adds, for each feature, the value of the feature multiplied by a fixed number. These fixed numbers are what the model learns.</p>
+
+<div class="fx">
+ <h4>The model: a base value plus a fixed amount per unit of each feature</h4>
+ <div class="eq">\T{yh}{\hat y} = \T{b}{b} + \T{w}{w_1}\,\T{x}{x_1} + \T{w}{w_2}\,\T{x}{x_2} + \T{dots}{\dots} + \T{w}{w_p}\,\T{x}{x_p}</div>
+ <p class="say"><b>Read it as:</b> “the prediction equals the base value, plus weight one times feature one, plus weight two times feature two, and so on up to feature p”.</p>
+ <dl>
+  <dt data-t="yh">\hat y</dt><dd><b>The prediction</b>, spoken “y hat”. The plain letter \(y\) stands for the true value of the target. The hat on top marks a value that the model estimated.</dd>
+  <dt data-t="b">b</dt><dd><b>The intercept</b>, the base value. It is what the model predicts when every feature is zero. Training sets it.</dd>
+  <dt data-t="x">x_1, x_2, \dots, x_p</dt><dd><b>The features of one person:</b> the measured facts, in a fixed order. Here \(x_1\) could be the body-mass index and \(x_2\) the blood pressure. The small number at the bottom, the subscript, only says which feature is meant.</dd>
+  <dt data-t="w">w_1, w_2, \dots, w_p</dt><dd><b>The weights</b>, also called coefficients. There is one per feature. \(w_1\) says by how much the prediction rises when \(x_1\) goes up by one unit and nothing else changes. A negative weight means the prediction falls. Training sets them.</dd>
+  <dt data-t="dots">\dots</dt><dd><b>“And so on.”</b> The pattern continues for every feature in between.</dd>
+  <dt>p</dt><dd><b>The number of features.</b> In the diabetes data \(p = 10\).</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> A model with two features has learned \(b = 50\), \(w_1 = 4\) per point of body-mass index and \(w_2 = 0.5\) per unit of blood pressure. For a person with a body-mass index of 30 and a blood pressure of 100 it predicts \(\hat y = 50 + 4 \cdot 30 + 0.5 \cdot 100 = 50 + 120 + 50 = 220\). The numbers are made up so that you can follow the arithmetic.</p></div>
+</div>
+
+<p>For each row of the training data we can now compare the prediction with what really happened.</p>
+
+<div class="fx">
+ <h4>The residual: what the prediction missed</h4>
+ <div class="eq">\T{e}{e_i} = \T{y}{y_i} - \T{yh}{\hat y_i}</div>
+ <p class="say"><b>Read it as:</b> “the residual of row i is the actual value of row i minus the predicted value of row i”.</p>
+ <dl>
+  <dt data-t="e">e_i</dt><dd><b>The residual of row \(i\)</b>, the miss. Positive: the model guessed too low. Negative: it guessed too high. Zero: it was exactly right.</dd>
+  <dt data-t="y">y_i</dt><dd><b>The actual value</b> of the target for row \(i\): what was really measured one year later.</dd>
+  <dt data-t="yh">\hat y_i</dt><dd><b>The predicted value</b> for the same row.</dd>
+  <dt>i</dt><dd><b>The row number.</b> \(i = 1\) is the first person, \(i = 2\) the second, and so on. A formula with an \(i\) in it holds for every row.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Three patients have actual scores of 233, 200 and 155. The model predicts 220, 220 and 150. The residuals are \(233 - 220 = 13\), \(200 - 220 = -20\) and \(155 - 150 = 5\). The same three patients return in every example of this unit.</p></div>
+</div>
+
+<p>Which line is the best one? We need a single number that says how badly a given line misses overall. Least squares uses the sum of the squared residuals and looks for the line that makes it smallest.</p>
+
+<div class="fx">
+ <h4>Least squares: what the fitting makes as small as possible</h4>
+ <div class="eq">\T{min}{\min_{b,\,w}} \; \T{sum}{\sum_{i=1}^{n}} \T{sq}{\bigl(} \T{res}{y_i - \hat y_i} \T{sq}{\bigr)^{2}}</div>
+ <p class="say"><b>Read it as:</b> “choose the base value and the weights so that the squared residuals, added up over all training rows, are as small as possible”.</p>
+ <dl>
+  <dt data-t="min">\min_{b,\,w}</dt><dd><b>“Make as small as possible”.</b> The letters underneath say which numbers may be changed to achieve that: the intercept \(b\) and the weights \(w\). The data stay as they are.</dd>
+  <dt data-t="sum">\sum_{i=1}^{n}</dt><dd><b>“Add up for all rows.”</b> The large Greek letter sigma means sum. Calculate what stands to the right for row 1, row 2 and so on up to row \(n\), then add all results. \(n\) is the number of training rows, here 353.</dd>
+  <dt data-t="res">y_i - \hat y_i</dt><dd><b>The residual of row \(i\)</b> from the card above.</dd>
+  <dt data-t="sq">(\;)^2</dt><dd><b>Squared:</b> multiplied by itself. Squaring does two things. A miss of −20 counts like a miss of +20, so misses in opposite directions cannot cancel. And large misses count far more than small ones: a miss of 10 costs 100, a miss of 20 costs 400.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> The residuals of the three patients are 13, −20 and 5. Squared they are 169, 400 and 25, and the sum is 594. A second line with residuals 3, −10 and 15 gives \(9 + 100 + 225 = 334\). By this measure the second line is the better one, although its largest miss on the third patient is bigger than before.</p></div>
+</div>
+
+<p>Picture every possible line as a point on a map, with the slope in one direction and the intercept in the other. The height of the ground at each point is the sum of squared residuals of that line. For least squares this landscape is a bowl with one lowest point. Two practical things follow. There is exactly one best line, and it can be calculated directly, without trial and error. Nothing needs tuning, and fitting twice gives the same result twice.</p>
+
+<div class="fx">
+ <h4>The best line, calculated directly</h4>
+ <div class="eq">\T{w}{w} = \frac{\T{cov}{\sum_{i} (x_i - \bar x)(y_i - \bar y)}}{\T{var}{\sum_{i} (x_i - \bar x)^2}}</div>
+ <div class="eq">\T{b}{b} = \T{ybar}{\bar y} - \T{w}{w}\,\T{xbar}{\bar x}</div>
+ <p class="say"><b>Read it as:</b> “the slope is how strongly x and y move together, divided by how much x moves at all. The intercept then places the line so that it passes through the point of the two averages.” This is the case of a single feature.</p>
+ <dl>
+  <dt data-t="w">w</dt><dd><b>The slope</b>, the weight of the one feature.</dd>
+  <dt data-t="xbar">\bar x</dt><dd><b>The mean of the feature</b>, spoken “x bar”. A bar over a letter always means the average of that quantity over all rows.</dd>
+  <dt data-t="ybar">\bar y</dt><dd><b>The mean of the target.</b></dd>
+  <dt data-t="cov">\sum_i (x_i - \bar x)(y_i - \bar y)</dt><dd><b>How x and y move together.</b> For each row, multiply its distance from the mean of x by its distance from the mean of y, then add up. Rows that are above average in both, or below average in both, add a positive amount. If high x goes with high y, the sum is large and positive.</dd>
+  <dt data-t="var">\sum_i (x_i - \bar x)^2</dt><dd><b>How much x varies.</b> The squared distances of the feature from its own mean, added up.</dd>
+  <dt data-t="b">b</dt><dd><b>The intercept.</b> Once the slope is known, this choice makes the line pass through the point \((\bar x, \bar y)\).</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Three points: \(x = 1, 2, 3\) and \(y = 2, 3, 5\). The means are \(\bar x = 2\) and \(\bar y = 3.33\). Moving together: \((-1)(-1.33) + (0)(-0.33) + (1)(1.67) = 3\). Variation of x: \(1 + 0 + 1 = 2\). Slope: \(w = 3 / 2 = 1.5\). Intercept: \(b = 3.33 - 1.5 \cdot 2 = 0.33\). The line \(\hat y = 0.33 + 1.5\,x\) predicts 1.83, 3.33 and 4.83.</p>
+ <p><b>With many features</b> the same calculation is written with tables of numbers: \(w = (X^\top X)^{-1} X^\top y\). Here \(X\) is the table of features with one row per person and one column per feature, \(y\) is the column of all actual values, \(X^\top\) is the same table with rows and columns swapped, and the exponent \(-1\) is the table counterpart of dividing. The library does this for you. What matters is that the answer comes from one calculation.</p></div>
+</div>
+
+<p>Squaring has two consequences that matter later. First, the fitted line aims at the <b>average</b> of the target among people with the same feature values, because the average is the single guess with the smallest squared misses. Second, large residuals count far more than small ones, so a few unusual rows can pull the line towards them.</p>
+
+<section class="lab" data-lab="fit">
+ <h4>Fit the line yourself, then let least squares do it</h4>
+ <p class="sub">Disease progression after one year against body-mass index for the 353 training patients. The vertical segments are the residuals. The second chart shows the error as a function of the slope: the bowl you are moving in. Data: diabetes study of Efron et al.</p>
+ <p class="try"><b>Try</b> to reach the lowest RMSE by hand, then press the button. Notice how flat the bowl is near its bottom: slopes from 9 to 12 are almost equally good, which is why a coefficient comes with an uncertainty.</p>
+</section>
+
+<h3>Reading coefficients, and when not to</h3>
+<p class="plain">Each weight answers one question: if this one measurement were a unit higher and everything else stayed the same, how would the prediction change? That makes a linear model easy to read. The reading becomes unreliable when two measurements rise and fall together, because the model cannot tell which of the two deserves the credit.</p>
+<p>With several features a coefficient is the expected change in the target for a one-unit change in that feature <i>while the other features stay fixed</i>. Coefficients of features with different units cannot be compared directly: one unit of age is not one unit of blood pressure. To compare them, standardise the features first. Each coefficient then refers to one standard deviation of its feature, that is, to a step of typical size.</p>
+<figure data-fig="coef"><figcaption><b>Standardised coefficients with 95% bootstrap intervals</b> (1,000 resamples of the training patients). Each bar shows how far a coefficient moves when the model is refitted on slightly different patients. BMI and s5 are clearly positive. s1 and s2 are correlated at 0.89: their coefficients point in opposite directions and both intervals include zero.</figcaption></figure>
+<p>The pair s1 and s2, two blood values, shows the limit of interpretation. Two features that move together can trade weight against each other without changing the predictions much. This is called collinearity. The fitted model predicts well, but the statement “s1 lowers progression” is not supported. Regularisation (unit 4) and the tools of unit 15 deal with this. The general rule: under collinearity the <b>predictions</b> of a linear model are stable, its <b>coefficients</b> are not.</p>
+
+<h3>Four metrics answer four different questions</h3>
+<p class="plain">The model makes one miss per person. A metric boils all of these misses down to a single number, so that two models can be compared. There are several ways to do the boiling down, and each answers a slightly different question: how large is a typical miss, how bad are the worst misses, and how much better is the model than a naive guess.</p>
+<p>All metrics are calculated on test rows the model has not seen. The cards use the three patients from above: actual scores 233, 200 and 155, predictions 220, 220 and 150, residuals 13, −20 and 5.</p>
+
+<div class="fx">
+ <h4>MAE, the mean absolute error: the typical size of a miss</h4>
+ <div class="eq">\mathrm{MAE} = \T{avg}{\frac{1}{n} \sum_{i=1}^{n}} \T{abs}{\bigl|} \T{res}{y_i - \hat y_i} \T{abs}{\bigr|}</div>
+ <p class="say"><b>Read it as:</b> “ignore the sign of every residual, then take the average”.</p>
+ <dl>
+  <dt data-t="res">y_i - \hat y_i</dt><dd><b>The residual of row \(i\).</b></dd>
+  <dt data-t="abs">|\;\;|</dt><dd><b>The absolute value:</b> the size of a number without its sign. \(|-20| = 20\) and \(|13| = 13\).</dd>
+  <dt data-t="avg">\frac{1}{n} \sum_{i=1}^{n}</dt><dd><b>The average over all rows:</b> add up for rows 1 to \(n\), then divide by \(n\). This pair of symbols appears in almost every metric.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> The sizes of the three residuals are 13, 20 and 5. Their average is \(38 / 3 = 12.7\). On average the model is off by 12.7 points of the progression score. Every point of error counts the same.</p></div>
+</div>
+
+<div class="fx">
+ <h4>RMSE, the root mean squared error: large misses count more</h4>
+ <div class="eq">\mathrm{RMSE} = \T{root}{\sqrt{\T{avg}{\frac{1}{n} \sum_{i=1}^{n}} \T{sq}{\bigl(} \T{res}{y_i - \hat y_i} \T{sq}{\bigr)^{2}}}}</div>
+ <p class="say"><b>Read it as:</b> “square every residual, take the average, then take the square root”.</p>
+ <dl>
+  <dt data-t="res">y_i - \hat y_i</dt><dd><b>The residual of row \(i\).</b></dd>
+  <dt data-t="sq">(\;)^2</dt><dd><b>Squared.</b> This is the same squaring as in the fitting, so the RMSE is the metric that least squares itself makes small.</dd>
+  <dt data-t="avg">\frac{1}{n} \sum_{i=1}^{n}</dt><dd><b>The average over all rows.</b> The average of the squared residuals alone is called the mean squared error, MSE.</dd>
+  <dt data-t="root">\sqrt{\;\;}</dt><dd><b>The square root</b> undoes the squaring of the unit. Squared points of a score are hard to picture; after the root the result is in points again and can be compared with the MAE.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Squared residuals: 169, 400 and 25. Average: \(594 / 3 = 198\). Root: \(\sqrt{198} = 14.1\). The RMSE (14.1) is larger than the MAE (12.7) because the largest miss, 20, weighs more after squaring. The two are equal only when all misses have the same size.</p></div>
+</div>
+
+<div class="fx">
+ <h4>R², the share of the naive error that the model removes</h4>
+ <div class="eq">R^2 = 1 - \frac{\T{model}{\sum_{i} (y_i - \hat y_i)^2}}{\T{naive}{\sum_{i} (y_i - \T{ybar}{\bar y})^2}}</div>
+ <p class="say"><b>Read it as:</b> “one minus the squared misses of the model divided by the squared misses of always guessing the average”.</p>
+ <dl>
+  <dt data-t="model">\sum_i (y_i - \hat y_i)^2</dt><dd><b>The squared misses of the model</b>, added up over the rows.</dd>
+  <dt data-t="ybar">\bar y</dt><dd><b>The mean of the actual values.</b> It stands for the most naive forecaster possible: one that gives the same answer, the average, for everybody.</dd>
+  <dt data-t="naive">\sum_i (y_i - \bar y)^2</dt><dd><b>The squared misses of that naive forecaster.</b> This is the yardstick.</dd>
+  <dt>\frac{\text{model}}{\text{naive}}</dt><dd><b>The share of the naive error that is left over.</b> A value of 0.2 means the model still makes 20% of the squared error of the naive guess.</dd>
+  <dt>1 - \dots</dt><dd><b>The share that was removed.</b> 1 is a perfect model. 0 is a model no better than the average. A negative value is a model that is worse than the average.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> The mean of 233, 200 and 155 is 196. The naive misses are 37, 4 and −41, squared 1,369, 16 and 1,681, sum 3,066. The model's squared misses add up to 594. \(R^2 = 1 - 594 / 3066 = 0.81\): the model removes 81% of the naive error. R² depends on how spread out the actual values are, so it cannot be compared between datasets.</p></div>
+</div>
+
+<div class="fx">
+ <h4>MAPE, the mean absolute percentage error: the miss relative to the true value</h4>
+ <div class="eq">\mathrm{MAPE} = \T{avg}{\frac{1}{n} \sum_{i=1}^{n}} \T{abs}{\left|\, \frac{\T{res}{y_i - \hat y_i}}{\T{y}{y_i}} \,\right|}</div>
+ <p class="say"><b>Read it as:</b> “divide every residual by the actual value, ignore the sign, then take the average”.</p>
+ <dl>
+  <dt data-t="res">y_i - \hat y_i</dt><dd><b>The residual of row \(i\).</b></dd>
+  <dt data-t="y">y_i</dt><dd><b>The actual value</b>, used as the yardstick for this row. A miss of 20 is large for an actual value of 40 and small for an actual value of 4,000.</dd>
+  <dt data-t="abs">|\;\;|</dt><dd><b>The absolute value</b>, the size without the sign.</dd>
+  <dt data-t="avg">\frac{1}{n} \sum_{i=1}^{n}</dt><dd><b>The average over all rows.</b></dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> \(13 / 233 = 5.6\%\), \(20 / 200 = 10\%\) and \(5 / 155 = 3.2\%\). The average is 6.3%. The weakness sits in the division: when an actual value is close to zero, the fraction explodes. Unit 18 shows a forecast whose MAPE jumps from 24% to 114% because of a single day.</p></div>
+</div>
+
+<div class="scroll"><table class="t">
+ <tr><th>Metric</th><th>In words</th><th>What it rewards</th><th>Use it when</th></tr>
+ <tr><td>MAE</td><td>average size of the misses</td><td>Every unit of error counts the same. The single guess that minimises it is the median.</td><td>You want the typical miss in the target's own unit.</td></tr>
+ <tr><td>RMSE</td><td>root of the average squared miss</td><td>Large misses count disproportionately. The single guess that minimises it is the mean.</td><td>One big error is worse than several small ones.</td></tr>
+ <tr><td>Median AE</td><td>the middle one of the sorted miss sizes</td><td>Ignores the worst half entirely. For the three patients: 5, 13, 20, so 13.</td><td>The data contain gross errors you do not want to chase.</td></tr>
+ <tr><td>R²</td><td>share of the naive error removed</td><td>Improvement over predicting the mean. 1 is perfect, 0 equals the baseline, negative is worse than the baseline.</td><td>Comparing models on one dataset. It is not comparable across datasets with different spread.</td></tr>
+ <tr><td>MAPE</td><td>average miss in per cent of the true value</td><td>Relative error. Explodes when the actual value is near zero and punishes over-prediction more than under-prediction.</td><td>Strictly positive targets on very different scales, with care.</td></tr>
+</table></div>
+
+<section class="lab" data-lab="metrics">
+ <h4>One wrong value, four reactions</h4>
+ <p class="sub">Predicted against actual progression for the 89 test patients. The slider adds a recording error to a single patient's measured value. Data: diabetes study; <b>the added error is simulated</b>.</p>
+ <p class="try"><b>Try</b> an error of 300. RMSE rises by about a fifth, MAE by a few points, and the median error does not move at all. Then switch models and check that all four metrics agree on the ranking: when they disagree, the choice of metric is a business decision.</p>
+</section>
+
+<p class="plain">A single number hides where the model goes wrong. A residual plot shows the misses themselves, one dot per person. If the model has captured everything systematic, the dots look like a shapeless cloud around zero. Any visible shape is something the model has not learned yet.</p>
+<figure data-fig="resid"><figcaption><b>Residuals against predictions for the ten-feature model, training patients.</b> A good fit leaves a structureless band of constant width around zero. Here the width changes: the residuals have a standard deviation of 35 for the lowest predictions and 65 for predictions between 150 and 200 (orange bars). A single RMSE for everyone overstates the error for low-risk patients and understates it in the middle of the range.</figcaption></figure>
+<p>Look for three things in a residual plot. A curve means the true relation bends and the straight-line model cannot follow it. A band that changes width means the size of the error depends on the prediction; when it widens steadily, predicting the logarithm of the target often helps. Isolated points far from the band are candidates for data errors.</p>
+
+<h3>What there is to tune</h3>
+<p class="plain">Linear regression itself has no dial to turn: for given data there is one best line. The choices lie around it. You decide what goes in, in which form, and what kind of miss should count.</p>
+<table class="t">
+ <tr><th>Choice</th><th>Effect</th><th>How to decide</th></tr>
+ <tr><td>Feature set and transformations</td><td>Polynomial terms (squares and higher powers of a feature), interactions (products of two features) and logarithms of skewed features add flexibility.</td><td>Cross-validation; unit 4 shows how fast this overfits.</td></tr>
+ <tr><td>Target transformation</td><td>Fitting the logarithm of the target models effects that multiply, and steadies a funnel-shaped residual plot.</td><td>Residual plot; <code>TransformedTargetRegressor</code> keeps predictions in original units.</td></tr>
+ <tr><td>Loss</td><td>Huber loss counts large residuals less than squaring does, which limits the pull of outliers. Quantile loss predicts a chosen percentile in place of the mean.</td><td>By the cost of errors; <code>HuberRegressor</code>, <code>QuantileRegressor</code>.</td></tr>
+ <tr><td>Penalty strength</td><td>Shrinks coefficients so that the model reacts less to the accidents of its training sample.</td><td>Unit 4.</td></tr>
+</table>
+
+<div data-code="setup"></div>
+<div data-code="one"></div>
+<div data-code="full"></div>
+<div data-code="metrics"></div>
+<div data-code="outlier"></div>
+<div data-code="cv"></div>
+<p>Compare the last two outputs. The single test split gave R² = 0.33. Cross-validation repeats the test on ten different held-back parts of the data. The ten folds give 0.46 on average, with a range from 0.23 to 0.69. The model did not change. With 442 patients, any single split is a noisy estimate, which is the subject of unit 6.</p>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>Start every regression project with it.</b> A linear model trains in milliseconds and needs no tuning. Its cross-validated error is the bar a gradient-boosted model has to clear, and on small or noisy data it often is not cleared by much.</li>
+  <li><b>Report errors in the unit of the decision.</b> “Typically off by 46 points on a scale from 25 to 346” is a statement a clinician or planner can act on. “R² of 0.33” is not.</li>
+  <li><b>Use log–log models for elasticities.</b> Regressing log quantity on log price gives a coefficient that reads directly as “percent change in quantity per percent change in price”. Whether that is causal depends on how the prices were set, not on the regression.</li>
+  <li><b>Watch the mean residual in production.</b> A mean that drifts away from zero is the earliest sign that the relationship has shifted and the model needs refitting.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://www.statlearning.com/">James, Witten, Hastie, Tibshirani and Taylor, <i>An Introduction to Statistical Learning</i></a>, chapter 3: linear regression with the questions a practitioner asks.</li>
+ <li><a href="https://scikit-learn.org/stable/modules/model_evaluation.html#regression-metrics">scikit-learn user guide, <i>Regression metrics</i></a>: exact definitions of every scorer used here.</li>
+ <li><a href="https://doi.org/10.1214/009053604000000067">Efron, Hastie, Johnstone and Tibshirani (2004), <i>Least angle regression</i></a>: the paper that introduced the diabetes data.</li>
+</ul>

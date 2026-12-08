@@ -1,0 +1,250 @@
+<p class="lede">A neural network is a stack of simple calculation steps whose adjustable numbers are all learned together. The models of the earlier units learn how to weigh features that you supply. A network also learns the features. This unit trains small networks on the digit images, where every step can be watched, and concentrates on the decisions that make training work: learning rate, optimiser, size of the network and regularisation.</p>
+<ul class="goals">
+ <li>Explain the forward pass, the loss and backpropagation for a small network</li>
+ <li>Tune the training process: learning rate, optimiser, batch size, early stopping</li>
+ <li>Read loss curves, and recognise when a network is the wrong tool</li>
+</ul>
+
+<section class="start">
+ <h3>The idea in everyday terms</h3>
+ <p>Picture rows of simple workers. Each worker in the first row looks at the picture of a handwritten digit, pays more attention to some pixels than to others, and reports one number: “I see a stroke at the top left”, strongly or weakly. The workers of the next row do not look at the picture at all. They listen to the reports of the first row, weigh them, and report again. The last row has ten workers, one per digit, and whoever reports most strongly gives the answer. Nobody tells the workers in the middle what to look for. Their attention is set by training, and they end up detecting whatever turns out to be useful.</p>
+ <p>Training works like walking down a mountain in thick fog. You cannot see the valley, but you can feel which way the ground slopes under your feet, so you take a step downhill and feel again. The height is the error of the network, and your position is the setting of all its adjustable numbers. The length of your step is the single most important choice. With tiny steps you are still on the mountain at nightfall. With huge steps you leap across the valley and land higher up on the other side.</p>
+ <p>The data are the 1,797 images of handwritten digits from unit 17, 8 by 8 pixels each.</p>
+ <div class="kw" data-terms="neural network|neuron|layer|activation function|gradient descent|learning rate|backpropagation|epoch"></div>
+</section>
+
+<h3>From logistic regression to a network</h3>
+<p class="plain">You already know the smallest possible network: the logistic regression of unit 5, which goes straight from the inputs to one score per class. A neural network inserts one or more rows of intermediate results in between. Each intermediate result is a weighted sum of the inputs with a small twist: if the sum is negative, it is replaced by zero. That twist is what allows the network to learn curved and complicated relations.</p>
+<p>Logistic regression for several classes (unit 5) calculates one score per class as a weighted sum of the inputs and turns the scores into probabilities with the softmax function. A neural network puts one or more <b>hidden layers</b> in between. Each unit of a hidden layer, also called a neuron, calculates a weighted sum of its inputs and passes it through a simple function with a bend, the activation function. The hidden units are features that the network invents for itself.</p>
+
+<div class="fx">
+ <h4>One neuron: a weighted sum with a bend</h4>
+ <div class="eq">\T{h}{h} = \T{relu}{\operatorname{ReLU}}\bigl(\T{sum}{w_1 x_1 + w_2 x_2 + \dots + w_p x_p} +\nobreak \T{b}{b}\bigr)</div>
+ <div class="eq">\T{relu}{\operatorname{ReLU}}(z) = \max(0, z)</div>
+ <p class="say"><b>Read it as:</b> “multiply every input by its weight, add everything up, add the bias, and replace a negative result by zero”.</p>
+ <dl>
+  <dt data-t="h">h</dt><dd><b>The output of the neuron,</b> one number. It is passed on to the neurons of the next layer.</dd>
+  <dt data-t="sum">w_1 x_1 + \dots + w_p x_p</dt><dd><b>The weighted sum of the inputs.</b> \(x_1\) to \(x_p\) are the inputs of the neuron, for example the 64 pixel values. \(w_1\) to \(w_p\) are its weights, one per input. A positive weight means “this input excites me”, a negative weight “this input holds me back”.</dd>
+  <dt data-t="b">b</dt><dd><b>The bias of the neuron:</b> the intercept of unit 3 under another name. It shifts the point at which the neuron starts to respond.</dd>
+  <dt data-t="relu">\operatorname{ReLU}</dt><dd><b>The activation function,</b> short for rectified linear unit: \(\max(0, z)\) is the larger of 0 and \(z\). A positive sum passes unchanged, a negative one becomes 0. Without this bend, any stack of layers would collapse into a single weighted sum, and the network could draw only straight boundaries.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Three inputs 0.5, 1.0 and 0.0 with the weights 2, −1 and 3 and a bias of 0.5. Weighted sum: \(2 \cdot 0.5 - 1 \cdot 1.0 + 3 \cdot 0.0 = 0\). Plus the bias: 0.5. Positive, so the neuron outputs 0.5. With a bias of −0.5 the result before the bend is −0.5, and the neuron outputs 0: it stays silent for this input.</p></div>
+</div>
+
+<div class="fx">
+ <h4>The whole network: three steps from pixels to probabilities</h4>
+ <div class="eq">\T{h}{h} = \operatorname{ReLU}(\T{W1}{W_1}\, \T{x}{x} +\nobreak \T{b1}{b_1})</div>
+ <div class="eq">\T{s}{\text{scores}} = \T{W2}{W_2}\, \T{h}{h} + \T{b2}{b_2}</div>
+ <div class="eq">\T{p}{p} = \operatorname{softmax}(\T{s}{\text{scores}})</div>
+ <p class="say"><b>Read it as:</b> “the hidden layer applies many neurons to the input at once; the output layer forms one score per class from the hidden values; softmax turns the scores into probabilities”. Calculating these three steps for one image is called the forward pass.</p>
+ <dl>
+  <dt data-t="x">x</dt><dd><b>The input:</b> the list of the 64 pixel values of one image, each scaled to lie between 0 and 1.</dd>
+  <dt data-t="W1">W_1</dt><dd><b>The weights of the hidden layer,</b> written as a table with one row per hidden neuron and one column per input: 32 rows and 64 columns. \(W_1 x\) calculates all 32 weighted sums in one go.</dd>
+  <dt data-t="b1">b_1</dt><dd><b>The biases of the hidden layer,</b> one per neuron: 32 numbers.</dd>
+  <dt data-t="h">h</dt><dd><b>The hidden values:</b> the outputs of the 32 neurons for this image. They are the features the network has built for itself.</dd>
+  <dt data-t="W2">W_2</dt><dd><b>The weights of the output layer:</b> 10 rows, one per digit, and 32 columns, one per hidden value.</dd>
+  <dt data-t="b2">b_2</dt><dd><b>The biases of the output layer:</b> 10 numbers.</dd>
+  <dt data-t="s" data-text>scores</dt><dd><b>One score per digit.</b> The highest score marks the network's answer.</dd>
+  <dt data-t="p">p</dt><dd><b>The ten probabilities,</b> obtained with the softmax function of unit 5. They are positive and add up to 1.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Counting everything that training has to set: \(64 \cdot 32 = 2{,}048\) weights and 32 biases for the hidden layer, \(32 \cdot 10 = 320\) weights and 10 biases for the output layer. Together 2,410 numbers. The wide network used later in this unit has two hidden layers of 256 neurons: \(64 \cdot 256 + 256 + 256 \cdot 256 + 256 + 256 \cdot 10 + 10 = 85{,}002\).</p></div>
+</div>
+
+<figure class="fig dia">
+<svg viewBox="0 0 900 236" role="img" aria-label="A network with 64 inputs, 32 hidden units and 10 outputs, followed by softmax and the cross-entropy loss">
+<path d="M24 52v104M37 52v104M50 52v104M63 52v104M76 52v104M89 52v104M102 52v104M115 52v104M128 52v104M24 52h104M24 65h104M24 78h104M24 91h104M24 104h104M24 117h104M24 130h104M24 143h104M24 156h104" fill="none" stroke="currentColor" stroke-width="1" opacity="0.55"/>
+<path d="M134 104L321 40M134 104L321 64M134 104L321 88M134 104L321 112M134 104L321 150M134 104L321 174M134 104L321 198" fill="none" stroke="currentColor" stroke-width="1" opacity="0.45"/>
+<path d="M339 40L553 26M339 40L553 46M339 40L553 66M339 40L553 86M339 40L553 106M339 40L553 126M339 40L553 146M339 40L553 166M339 40L553 186M339 40L553 206M339 64L553 26M339 64L553 46M339 64L553 66M339 64L553 86M339 64L553 106M339 64L553 126M339 64L553 146M339 64L553 166M339 64L553 186M339 64L553 206M339 88L553 26M339 88L553 46M339 88L553 66M339 88L553 86M339 88L553 106M339 88L553 126M339 88L553 146M339 88L553 166M339 88L553 186M339 88L553 206M339 112L553 26M339 112L553 46M339 112L553 66M339 112L553 86M339 112L553 106M339 112L553 126M339 112L553 146M339 112L553 166M339 112L553 186M339 112L553 206M339 150L553 26M339 150L553 46M339 150L553 66M339 150L553 86M339 150L553 106M339 150L553 126M339 150L553 146M339 150L553 166M339 150L553 186M339 150L553 206M339 174L553 26M339 174L553 46M339 174L553 66M339 174L553 86M339 174L553 106M339 174L553 126M339 174L553 146M339 174L553 166M339 174L553 186M339 174L553 206M339 198L553 26M339 198L553 46M339 198L553 66M339 198L553 86M339 198L553 106M339 198L553 126M339 198L553 146M339 198L553 166M339 198L553 186M339 198L553 206" fill="none" stroke="currentColor" stroke-width="0.8" opacity="0.22"/>
+<g fill="var(--pan)" stroke="currentColor" stroke-width="1.5"><circle cx="330" cy="40" r="9"/><circle cx="330" cy="64" r="9"/><circle cx="330" cy="88" r="9"/><circle cx="330" cy="112" r="9"/><circle cx="330" cy="150" r="9"/><circle cx="330" cy="174" r="9"/><circle cx="330" cy="198" r="9"/><circle cx="560" cy="26" r="7"/><circle cx="560" cy="46" r="7"/><circle cx="560" cy="66" r="7"/><circle cx="560" cy="86" r="7"/><circle cx="560" cy="106" r="7"/><circle cx="560" cy="126" r="7"/><circle cx="560" cy="146" r="7"/><circle cx="560" cy="166" r="7"/><circle cx="560" cy="186" r="7"/><circle cx="560" cy="206" r="7"/></g>
+<circle cx="560" cy="86" r="7" fill="var(--hi)" stroke="currentColor" stroke-width="1.5"/>
+<g class="b"><text x="330" y="135" text-anchor="middle">⋮</text></g>
+<g class="m"><text x="574" y="30">0</text><text x="574" y="50">1</text><text x="574" y="70">2</text><text x="574" y="90">3</text><text x="574" y="110">4</text><text x="574" y="130">5</text><text x="574" y="150">6</text><text x="574" y="170">7</text><text x="574" y="190">8</text><text x="574" y="210">9</text></g>
+<defs><marker id="ar19" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="currentColor"/></marker></defs>
+<g fill="none" stroke="currentColor" stroke-width="1.5"><rect x="640" y="92" width="96" height="44" rx="6"/><rect x="778" y="92" width="112" height="44" rx="6"/><path d="M596 114h43M736 114h41" marker-end="url(#ar19)"/></g>
+<g class="b" text-anchor="middle"><text x="688" y="119">softmax</text><text x="834" y="119">loss</text></g>
+<g class="b" text-anchor="middle"><text x="76" y="30">64 inputs</text><text x="330" y="18">32 hidden units</text><text x="560" y="232" >10 scores</text></g>
+<g class="m" text-anchor="middle"><text x="76" y="174">one 8×8 image,</text><text x="76" y="189">pixels scaled to 0..1</text><text x="205" y="222">64 × 32 weights + 32 biases</text><text x="445" y="222">32 × 10 weights + 10 biases</text><text x="330" y="222"> </text><text x="688" y="154">scores to</text><text x="688" y="169">probabilities</text><text x="834" y="154">−log of the probability</text><text x="834" y="169">of the true digit</text></g>
+</svg>
+<figcaption><b>The network used in this unit: 2,410 weights.</b> Without the hidden layer and its non-linearity this is logistic regression. With several hidden layers it is a deep network. Everything else in this unit is about how the weights are found.</figcaption>
+</figure>
+
+<div class="fx">
+ <h4>The loss: how surprised the network is by the right answer</h4>
+ <div class="eq">\text{loss} = \T{avg}{\frac{1}{n} \sum_{i=1}^{n}} \T{neg}{-\log} \T{p}{p_{i,\,\text{true}}}</div>
+ <p class="say"><b>Read it as:</b> “for every image take minus the logarithm of the probability that the network gave to the correct digit, and average over the images”. This is the cross-entropy, the log-loss of unit 5 for several classes.</p>
+ <dl>
+  <dt data-t="p">p_{i,\,\text{true}}</dt><dd><b>The probability that the network gave to the correct class of image \(i\).</b> The other nine probabilities do not appear.</dd>
+  <dt data-t="neg">-\log</dt><dd><b>Minus the natural logarithm.</b> It is 0 for a probability of 1 and grows without limit as the probability goes to 0: being sure and wrong is very expensive.</dd>
+  <dt data-t="avg">\frac{1}{n} \sum_{i=1}^{n}</dt><dd><b>The average over the \(n\) images</b> that are being looked at.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> If the network gives the correct digit a probability of 0.7, the loss for that image is \(-\log 0.7 = 0.36\). Before training all ten digits get about 0.1, and the loss is \(-\log 0.1 = 2.30\). The code below prints 2.326 for the untrained network and 0.055 on the training images after 30 epochs.</p></div>
+</div>
+
+<h3>Training is gradient descent</h3>
+<p class="plain">The loss depends on every one of the 2,410 numbers. For each of them, ask: if I raised this number a tiny bit, would the loss go up or down, and how steeply? Then move each number a little in the direction that lowers the loss. Repeat this a few thousand times, each time looking at a small handful of images. That is the whole training procedure.</p>
+<p>The loss is a function of all weights. Its <b>gradient</b> says, for every weight, how the loss changes when that weight grows. Training repeats one move: calculate the gradient on a small random batch of examples, and shift every weight a little against it.</p>
+
+<div class="fx">
+ <h4>One step of gradient descent</h4>
+ <div class="eq">\T{w}{w} \;\T{arrow}{\leftarrow}\; \T{w}{w} - \T{eta}{\eta} \cdot\nobreak \T{g}{\frac{\partial\, \text{loss}}{\partial w}}</div>
+ <p class="say"><b>Read it as:</b> “the new value of the weight is the old value minus the learning rate times the slope of the loss with respect to that weight”.</p>
+ <dl>
+  <dt data-t="w">w</dt><dd><b>One weight of the network.</b> The same rule is applied to every weight and bias at the same time.</dd>
+  <dt data-t="arrow">\leftarrow</dt><dd><b>“Becomes.”</b> The value on the left is replaced by the result on the right.</dd>
+  <dt data-t="g">\frac{\partial\, \text{loss}}{\partial w}</dt><dd><b>The slope of the loss with respect to this weight:</b> by how much the loss would rise if the weight were raised a tiny bit and all others stayed as they are. The curly d marks “tiny change”. Positive means that raising the weight makes things worse.</dd>
+  <dt data-t="eta">\eta</dt><dd><b>The learning rate,</b> the Greek letter eta: the length of the step. You choose it.</dd>
+  <dt>-</dt><dd><b>The minus sign:</b> step against the slope, that is downhill.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> A weight has the value 2.0, and the slope of the loss for it is −4: raising the weight lowers the loss. With a learning rate of 0.05 the weight becomes \(2.0 - 0.05 \cdot (-4) = 2.2\). Had the slope been +4, it would have become 1.8.</p></div>
+</div>
+
+<div class="fx">
+ <h4>Backpropagation: slopes multiply along the chain</h4>
+ <div class="eq">\T{total}{\frac{\partial\, \text{loss}}{\partial w}} = \T{a}{\frac{\partial\, \text{loss}}{\partial h}} \cdot\nobreak \T{b}{\frac{\partial h}{\partial w}}</div>
+ <p class="say"><b>Read it as:</b> “how the loss reacts to a weight equals how the loss reacts to the neuron's output, times how the neuron's output reacts to the weight”. This is the chain rule.</p>
+ <dl>
+  <dt data-t="b">\frac{\partial h}{\partial w}</dt><dd><b>How strongly the output \(h\) of a neuron reacts to one of its weights.</b> This can be read off inside the neuron.</dd>
+  <dt data-t="a">\frac{\partial\, \text{loss}}{\partial h}</dt><dd><b>How strongly the loss reacts to the output of that neuron.</b> This depends on everything that comes after the neuron, and it is known once the later layers have been dealt with.</dd>
+  <dt data-t="total">\frac{\partial\, \text{loss}}{\partial w}</dt><dd><b>The slope that gradient descent needs.</b> Backpropagation starts at the loss and works backwards layer by layer, reusing the slopes it has already found. All slopes of the network come out of one backward pass, which costs about as much as one forward pass.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> If raising a weight by 1 raises the output of its neuron by 2, and raising that output by 1 raises the loss by 3, then raising the weight by 1 raises the loss by \(3 \cdot 2 = 6\). With more layers the chain simply gets longer: one factor per layer between the weight and the loss.</p></div>
+</div>
+
+<p>One pass through all training data is called an <b>epoch</b>. The lab shows the same move on a model with only two weights, where the whole landscape of the loss fits on a chart.</p>
+
+<section class="lab" data-lab="gd">
+ <h4>Gradient descent on a real loss surface</h4>
+ <p class="sub">The model is a straight line, rentals = b + w × temperature. Every point of the upper chart is one line; the shading is its mean squared error on the data, darker for higher loss. The path shows where gradient descent goes from b = 0, w = 0. The lower chart shows the line it has reached. Data: Capital Bikeshare, 366 days of 2012.</p>
+ <p class="try"><b>Try</b> plain gradient descent on the raw temperature. At a learning rate of 0.003 it jumps across a narrow valley, then creeps along it, and is still 38% above the minimum after 500 steps. Slightly above 0.0032 it diverges. Now tick “standardise”: the valley becomes a round bowl, and a learning rate of 0.3 arrives in six steps. Untick it again and try momentum at 0.003 and Adam at 0.1: both reach the minimum on the raw scale.</p>
+</section>
+
+<p>Two lessons carry over to networks with millions of weights. The usable learning rate is set by the steepest direction of the loss landscape, and progress by the flattest. When the two differ greatly, plain gradient descent is slow at any learning rate.</p>
+
+<div class="fx">
+ <h4>Why the step has a limit, and why narrow valleys are slow</h4>
+ <div class="eq">\T{d1}{\text{distance after one step}} = \T{f}{(1 - \T{eta}{\eta}\, \T{c}{c})} \cdot\nobreak \T{d0}{\text{distance before}}</div>
+ <p class="say"><b>Read it as:</b> “in a bowl-shaped valley, one step multiplies the remaining distance to the bottom by one minus the learning rate times the curvature”. The rule holds separately for every direction of the valley.</p>
+ <dl>
+  <dt data-t="d0" data-text>distance before</dt><dd><b>How far the weights are from the lowest point,</b> along one direction.</dd>
+  <dt data-t="c">c</dt><dd><b>The curvature of the valley in that direction:</b> how quickly the slope grows as you move away from the bottom. Large for steep walls, small for a nearly flat valley floor.</dd>
+  <dt data-t="eta">\eta</dt><dd><b>The learning rate.</b> One and the same value for all directions.</dd>
+  <dt data-t="f">(1 - \eta\, c)</dt><dd><b>The factor per step.</b> Between 0 and 1: steady approach. Between −1 and 0: the step overshoots to the other side but still gets closer. Below −1: every step lands further away, and training diverges. So the learning rate must stay below \(2 / c\) for the steepest direction.</dd>
+  <dt data-t="d1" data-text>distance after one step</dt><dd><b>What is left to go.</b></dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> The valley of the lab has a curvature of about 625 across and about 0.43 along its floor, a ratio of 1,455 to 1. The limit for the learning rate is \(2 / 625 = 0.0032\). At 0.003 the factor across the valley is \(1 - 0.003 \cdot 625 = -0.875\): zigzag, slowly calming down. Along the floor it is \(1 - 0.003 \cdot 0.43 = 0.9987\): after 500 steps, \(0.9987^{500} = 0.52\) of the distance is still to go. The steep direction dictates a small step, and with that step the flat direction hardly moves.</p></div>
+</div>
+
+<p>Scaling the inputs removes much of the difference between steep and flat directions, which is why networks need standardised inputs (unit 2). Two refinements of the update rule deal with the rest.</p>
+
+<div class="fx">
+ <h4>Momentum: keep part of the previous step</h4>
+ <div class="eq">\T{v}{v} \leftarrow \T{beta}{\beta}\, \T{v}{v} + \T{g}{g}</div>
+ <div class="eq">w \leftarrow w - \T{eta}{\eta}\, \T{v}{v}</div>
+ <p class="say"><b>Read it as:</b> “the velocity is a fraction of the old velocity plus the new slope; the weight moves by the learning rate times the velocity”.</p>
+ <dl>
+  <dt data-t="g">g</dt><dd><b>The current slope</b> of the loss for this weight, short for \(\partial\,\text{loss} / \partial w\).</dd>
+  <dt data-t="v">v</dt><dd><b>The velocity:</b> a running total of recent slopes, in which older ones fade.</dd>
+  <dt data-t="beta">\beta</dt><dd><b>How much of the old velocity is kept,</b> the Greek letter beta, usually 0.9.</dd>
+  <dt data-t="eta">\eta</dt><dd><b>The learning rate.</b></dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> \(\beta = 0.9\). Along the valley floor the slope keeps pointing the same way, say +1 each step: the velocity grows 1, 1.9, 2.71, … and approaches 10. The step becomes ten times longer where progress was slow. Across the valley the slope flips sign each step, +1, −1, +1: the velocity goes 1, −0.1, 0.91, … and averages near zero. The zigzag is damped. A rolling ball behaves the same way, which gave the method its name.</p></div>
+</div>
+
+<div class="fx">
+ <h4>Adam: a step size of its own for every weight</h4>
+ <div class="eq">w \leftarrow w - \T{eta}{\eta} \cdot\nobreak \frac{\T{m}{m}}{\T{v}{\sqrt{v}} + \T{eps}{\varepsilon}}</div>
+ <p class="say"><b>Read it as:</b> “move the weight by the learning rate times the recent average slope, divided by the recent typical size of the slope”.</p>
+ <dl>
+  <dt data-t="m">m</dt><dd><b>A running average of the recent slopes</b> of this weight, sign included. It plays the role of the velocity in momentum.</dd>
+  <dt data-t="v">\sqrt{v}</dt><dd><b>The typical recent size of the slope.</b> \(v\) is a running average of the squared slopes; the root brings it back to the scale of a slope.</dd>
+  <dt data-t="eps">\varepsilon</dt><dd><b>A tiny number,</b> the Greek letter epsilon, such as 0.00000001. It only prevents a division by zero.</dd>
+  <dt data-t="eta">\eta</dt><dd><b>The learning rate.</b> Because of the division, it is roughly the distance every weight moves per step.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Weight A has had slopes of about 100 lately: \(m = 100\), \(\sqrt{v} = 100\), step \(\eta \cdot 100/100 = \eta\). Weight B has had slopes of about 0.01: step \(\eta \cdot 0.01/0.01 = \eta\). Both move by about the learning rate, although their slopes differ ten-thousandfold. Plain gradient descent would move A ten thousand times as far as B. This is also why Adam needs a much smaller learning rate than plain gradient descent: in the figure below it works best near 0.003, where plain SGD works best near 0.3.</p></div>
+</div>
+
+<h3>Training a network</h3>
+<p class="plain">Now all pieces are in place. Show the network a handful of images, measure how wrong it is, work out the slope for every weight, take a small step, and go on to the next handful. After a few dozen passes through the images the first-row workers have turned into detectors of strokes and curves, and the network reads digits.</p>
+<section class="lab" data-lab="train">
+ <h4>Train a digit classifier in your browser</h4>
+ <p class="sub">A network with one hidden layer learns to recognise handwritten digits, with the same split as the code below: 1,077 images to fit and 270 for validation. The small images show the input weights of the hidden units: orange pixels excite a unit, blue pixels inhibit it. Every run starts from the same random weights. Data: handwritten digits, 8×8 pixels; trained live in JavaScript.</p>
+ <p class="try"><b>Try</b> the default run first. Then move the learning rate of Adam to 0.0003 and to 0.3: one is too slow, the other never settles. Switch to SGD at 0.003: after 30 epochs the network is still far from trained, because SGD needs a rate about a hundred times larger. Finally set the hidden units to “none”: the model is logistic regression, and its ten weight images are blurred templates of the digits.</p>
+</section>
+
+<h3>The learning rate comes first</h3>
+<p class="plain">If a network does not learn, the step length is the first suspect. Too short, and thirty passes through the data are not enough to get anywhere. Too long, and the network is thrown around and ends no better than guessing. The good range is narrow, and it is different for every way of stepping.</p>
+<figure data-fig="lr"><figcaption><b>Validation loss after 30 epochs for nine learning rates and three optimisers</b> (network 64-32-10, batch size 32, PyTorch). Each optimiser works within one to two orders of magnitude, and the three ranges differ: SGD is best near 0.3, SGD with momentum near 0.1, Adam near 0.003. Too small a rate leaves the run unfinished. Too large a rate leaves it at the level of guessing.</figcaption></figure>
+<p>No other setting matters as much. Find the learning rate by trying values on a logarithmic grid before touching anything else, and repeat this when you change the optimiser, the batch size or the shape of the network. Larger batches give steadier slopes and tolerate larger rates. For longer training, a <b>schedule</b> lowers the rate over time: large steps first, fine steps at the end. A smooth decline after a short warm-up (“cosine decay”) is the common default.</p>
+
+<h3>Overfitting and regularisation</h3>
+<p class="plain">A network with tens of thousands of adjustable numbers can learn a thousand training images by heart. You see it happen when the error on the training images keeps falling while the error on held-back images starts to rise. The remedies are the brakes of unit 4 in new clothes: stop in time, keep the weights small, or make memorising harder.</p>
+<figure data-fig="reg"><figcaption><b>A wide network (64-256-256-10, 85,002 weights) trained for 300 epochs on 1,077 images.</b> Without regularisation the training loss falls to zero, and the validation loss is lowest at epoch 24 and then rises by 39%. Weight decay and dropout keep it lower for longer. Thick lines are 9-epoch moving averages, thin lines the single epochs. Markers show the epoch that early stopping would keep. With only 270 validation images the curves are noisy, and the best epoch is partly luck.</figcaption></figure>
+
+<div class="fx">
+ <h4>Weight decay: a small pull towards zero in every step</h4>
+ <div class="eq">w \leftarrow \T{shrink}{(1 - \T{eta}{\eta}\, \T{lam}{\lambda})}\, w - \T{eta}{\eta}\, \T{g}{g}</div>
+ <p class="say"><b>Read it as:</b> “before the usual step, shrink the weight by a small fixed percentage”.</p>
+ <dl>
+  <dt data-t="g">g</dt><dd><b>The slope of the loss</b> for this weight, as before.</dd>
+  <dt data-t="eta">\eta</dt><dd><b>The learning rate.</b></dd>
+  <dt data-t="lam">\lambda</dt><dd><b>The strength of the decay,</b> the Greek letter lambda. You choose it.</dd>
+  <dt data-t="shrink">(1 - \eta\, \lambda)</dt><dd><b>The shrink factor,</b> a little below 1. A weight that the data keep pushing up stays large in spite of it. A weight that nothing supports withers away. The effect is that of the ridge penalty of unit 4.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> \(\eta = 0.1\) and \(\lambda = 0.01\): the factor is 0.999, a loss of 0.1% per step. A weight that receives no support from the data shrinks to \(0.999^{1000} = 0.37\) of its value within a thousand steps.</p></div>
+</div>
+
+<table class="t">
+ <tr><th>Method</th><th>What it does</th><th>Typical values</th></tr>
+ <tr><td>Early stopping</td><td>Keeps the weights from the epoch with the best validation loss. Costs nothing and should always be on.</td><td>Stop after 10 to 50 epochs without improvement.</td></tr>
+ <tr><td>Weight decay</td><td>Pulls all weights towards zero at every step: the ridge penalty of unit 4.</td><td>0.0001 to 0.1 with AdamW.</td></tr>
+ <tr><td>Dropout</td><td>Switches off a random share of the units in every training step, so that no unit can rely on a particular other one.</td><td>0.1 to 0.5.</td></tr>
+ <tr><td>Data augmentation</td><td>Trains on altered copies that keep the label: shifted or rotated images, paraphrased text.</td><td>Depends on the data; often the strongest of the four.</td></tr>
+ <tr><td>A smaller network</td><td>Fewer weights, less room to memorise.</td><td>Start small, grow while validation improves.</td></tr>
+</table>
+
+<h3>Reading loss curves</h3>
+<p class="plain">The curve of the loss over time is the dashboard of a training run. A handful of shapes cover most of what can go wrong, and each points to its own remedy.</p>
+<table class="t">
+ <tr><th>What you see</th><th>Likely cause</th><th>What to do</th></tr>
+ <tr><td>The loss stays at its starting value, ln(number of classes)</td><td>Learning rate far too small, or so large that the units died; or a bug in data or labels</td><td>Sweep the rate. Check that the network can memorise a single batch.</td></tr>
+ <tr><td>The loss jumps up or becomes NaN (“not a number”)</td><td>Learning rate too large</td><td>Divide it by 3 to 10. Add warm-up, or limit the size of each step (gradient clipping).</td></tr>
+ <tr><td>Training loss falls, validation loss rises</td><td>Overfitting</td><td>Stop early. Regularise. Get more data.</td></tr>
+ <tr><td>Both losses level off high</td><td>Network too small, too little training, or uninformative inputs</td><td>More units or epochs. Revisit the features.</td></tr>
+ <tr><td>The curve is very noisy</td><td>Batch too small for this learning rate</td><td>Lower the rate or enlarge the batch.</td></tr>
+</table>
+<p>A sensible order for tuning: the learning rate; the number of epochs with early stopping; the number of units per layer and the number of layers; regularisation; batch size and schedule. The search strategies of unit 13 apply unchanged. Successive halving fits especially well, because a training run can be judged after a few epochs.</p>
+
+<h3>Is a network the right tool?</h3>
+<p class="plain">Networks are powerful and demanding. They shine on pictures, text and sound, when there are plenty of examples. On a small table of numbers, older methods are usually as good or better, and much less work.</p>
+<figure data-fig="compare"><figcaption><b>Errors on the 450 test images after training on 1,347.</b> A support vector machine with an RBF kernel (unit 9) matches a small convolutional network at 4 errors and beats the fully connected network. On a data set this small, a network has no advantage.</figcaption></figure>
+<p>Networks earn their cost when the input has structure that the design of the network can exploit and data are plentiful: convolutions for images, which slide the same small pattern detector over the whole picture, and attention for text and sequences, which lets every position look at all the others. The convolutional network above already shows the effect at small scale: by sharing weights across image positions it halves the errors of the fully connected network. For tables of mixed columns, gradient-boosted trees remain the first candidate (unit 12). The third situation is the most common in practice: you do not train a network at all, you adapt one that somebody else has trained. That is the subject of unit 20.</p>
+
+<div data-code="setup"></div>
+<div data-code="model"></div>
+<div data-code="train"></div>
+<div data-code="lr"></div>
+<div data-code="reg"></div>
+<div data-code="compare"></div>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>Images, text, audio, sequences.</b> Start from a pretrained network and fine-tune it (unit 20). Training from scratch is rarely justified below hundreds of thousands of examples.</li>
+  <li><b>Tabular data.</b> Fit gradient boosting first. A network is a reasonable challenger when there are high-cardinality categories to embed, several targets to predict at once, or a loss that trees do not offer.</li>
+  <li><b>Any training run.</b> Plot training and validation loss from the first epoch. Most problems show in the first minutes: a flat curve, a jump, a widening gap.</li>
+  <li><b>Budgets.</b> A learning-rate sweep with five values and short runs costs little and saves the long run from a bad setting.</li>
+  <li><b>Reproducibility.</b> Fix the seeds, log the settings and keep the validation split fixed. Differences between two runs are otherwise as likely to be noise as progress.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://www.deeplearningbook.org/">Goodfellow, Bengio and Courville, <i>Deep Learning</i></a>: chapters 6 to 8 cover networks, regularisation and optimisation.</li>
+ <li><a href="https://udlbook.github.io/udlbook/">Prince, <i>Understanding Deep Learning</i></a>: a modern, well-illustrated open textbook.</li>
+ <li><a href="https://karpathy.github.io/2019/04/25/recipe/">Karpathy (2019), <i>A recipe for training neural networks</i></a>: the debugging habits behind the table above.</li>
+ <li><a href="https://arxiv.org/abs/1412.6980">Kingma and Ba (2015), <i>Adam: a method for stochastic optimization</i></a>, and <a href="https://arxiv.org/abs/1711.05101">Loshchilov and Hutter (2019), <i>Decoupled weight decay regularization</i></a> (AdamW).</li>
+ <li><a href="https://jmlr.org/papers/v15/srivastava14a.html">Srivastava and others (2014), <i>Dropout: a simple way to prevent neural networks from overfitting</i></a>.</li>
+ <li><a href="https://pytorch.org/tutorials/beginner/basics/intro.html">PyTorch tutorials, <i>Learn the basics</i></a>: tensors, modules, the training loop.</li>
+</ul>

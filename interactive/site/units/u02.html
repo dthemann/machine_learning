@@ -1,0 +1,169 @@
+<p class="lede">A model takes every number literally. A feature measured in grams outweighs one measured in millimetres, a category has to be turned into numbers somehow, and one statistic calculated from the wrong rows quietly tells the model the answer.</p>
+<ul class="goals">
+ <li>Choose scaling, encoding and imputation by what the model family needs</li>
+ <li>Recognise the three common routes by which information leaks into training</li>
+ <li>Build preparation into a pipeline so that cross-validation stays honest</li>
+</ul>
+
+<section class="start">
+ <h3>The idea in everyday terms</h3>
+ <p>Imagine comparing two people by adding up how much they differ in height and in weight. Measure height in millimetres and weight in kilograms, and ten millimetres of height count ten times as much as one kilogram of weight. Nothing about the people has changed; only the units. A model that works with distances has exactly this problem. It cannot know that 10 mm is little and 10 kg is a lot unless the columns are first brought to a common yardstick.</p>
+ <p>Two more chores come before any model. Columns that contain words, such as the name of an island, must be turned into numbers. Empty cells must be filled or marked. Both chores involve small calculations, for example an average to fill the gaps with.</p>
+ <p>And here lies the trap of this unit. If any of these small calculations uses the rows that are later used for testing, the test is no longer fair. It is like revising for an exam with the exam paper lying open on the desk. The result looks excellent and says nothing. This is called leakage.</p>
+ <div class="kw" data-terms="scaling|standardisation|mean|standard deviation|one-hot encoding|imputation|data leakage|pipeline"></div>
+</section>
+
+<h3>Scale: models that measure distance take units at face value</h3>
+<p class="plain">Many models decide by asking “how far apart are these two cases?”. A column with large numbers then drowns out a column with small numbers, whatever the columns mean. Rescaling puts every column on the same footing: each value is expressed as “how far from the typical value, in typical steps”.</p>
+<p>k-nearest neighbours, support vector machines, k-means and PCA all work on distances or on spread. Linear models with a penalty and neural networks treat every weight alike. For all of them a feature with a large numeric range dominates unless the features are brought to a common scale first. The usual way needs two numbers per column: where its centre is, and how far the values typically lie from the centre.</p>
+
+<div class="fx">
+ <h4>Mean and standard deviation: the centre of a column and its typical spread</h4>
+ <div class="eq">\T{xbar}{\bar x} = \T{avg}{\frac{1}{n} \sum_{i=1}^{n}} \T{x}{x_i}</div>
+ <div class="eq">\T{s}{s} = \T{root}{\sqrt{\T{avg}{\frac{1}{n} \sum_{i=1}^{n}} \T{dev}{(x_i - \bar x)}^{\T{sq}{2}}}}</div>
+ <p class="say"><b>Read it as:</b> “the mean is the sum of all values divided by their number. The standard deviation is the root of the average squared distance from the mean.”</p>
+ <dl>
+  <dt data-t="x">x_i</dt><dd><b>The value of row \(i\)</b> in the column, for example the body mass of bird number \(i\).</dd>
+  <dt data-t="avg">\frac{1}{n} \sum_{i=1}^{n}</dt><dd><b>The average over all \(n\) rows:</b> add up, divide by \(n\).</dd>
+  <dt data-t="xbar">\bar x</dt><dd><b>The mean</b>, spoken “x bar”: the centre of the column.</dd>
+  <dt data-t="dev">(x_i - \bar x)</dt><dd><b>The distance of one value from the mean.</b> Positive above the mean, negative below.</dd>
+  <dt data-t="sq">(\;)^2</dt><dd><b>Squared,</b> so that distances below the mean do not cancel distances above it.</dd>
+  <dt data-t="root">\sqrt{\;\;}</dt><dd><b>The square root</b> brings the result back to the unit of the column, for example grams.</dd>
+  <dt data-t="s">s</dt><dd><b>The standard deviation:</b> a typical distance of the values from their mean. The average squared distance under the root has its own name, the variance.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Three values: 2, 4 and 9. Mean: \((2 + 4 + 9)/3 = 5\). Distances from the mean: −3, −1 and 4. Squared: 9, 1 and 16. Their average: \(26/3 = 8.67\). Root: \(s = 2.94\). The values lie about 3 away from 5, which matches the eye.</p></div>
+</div>
+
+<div class="fx">
+ <h4>Standardising: how many typical steps away from the average?</h4>
+ <div class="eq">\T{z}{z} = \frac{\T{x}{x} - \T{xbar}{\bar x}}{\T{s}{s}}</div>
+ <p class="say"><b>Read it as:</b> “subtract the mean of the column, then divide by its standard deviation”.</p>
+ <dl>
+  <dt data-t="z">z</dt><dd><b>The standardised value.</b> 0 means exactly average. +1 means one typical step above average, −2 means two typical steps below. It has no unit any more, so columns become comparable.</dd>
+  <dt data-t="x">x</dt><dd><b>The original value</b> in its own unit.</dd>
+  <dt data-t="xbar">\bar x</dt><dd><b>The mean of the column</b>, calculated from the training rows.</dd>
+  <dt data-t="s">s</dt><dd><b>The standard deviation of the column</b>, calculated from the training rows.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Among the 249 training penguins the bills are 44.0 mm long on average with a standard deviation of 5.5 mm, and the birds weigh 4,216 g on average with a standard deviation of 807 g. A bird with a 49.5 mm bill and a mass of 3,410 g gets \(z = (49.5 - 44.0)/5.5 = +1.0\) for the bill and \(z = (3410 - 4216)/807 = -1.0\) for the mass. A long bill and a light body are now equally unusual, as they should be. In raw units the 806 g would have counted 147 times as much as the 5.5 mm.</p></div>
+</div>
+
+<div class="fx">
+ <h4>Three other ways to rescale</h4>
+ <div class="eq">\text{min–max:}\quad z = \frac{x - \T{min}{x_{\min}}}{\T{max}{x_{\max}} - \T{min}{x_{\min}}}</div>
+ <div class="eq">\text{robust:}\quad z = \frac{x - \T{med}{\operatorname{median}}}{\T{iqr}{\mathrm{IQR}}}</div>
+ <div class="eq">\text{log:}\quad z = \T{log}{\log}(\T{one}{1} +\nobreak x)</div>
+ <p class="say"><b>Read them as:</b> “where the value lies between the smallest and the largest, as a share from 0 to 1”; “how many middle-half-widths away from the middle value”; “the logarithm of one plus the value”.</p>
+ <dl>
+  <dt data-t="min">x_{\min}</dt><dd><b>The smallest value</b> of the column in the training rows.</dd>
+  <dt data-t="max">x_{\max}</dt><dd><b>The largest value</b> of the column in the training rows. Min–max scaling gives a range from 0 to 1 and is sensitive to outliers: one extreme value becomes the 1 and squeezes all others together.</dd>
+  <dt data-t="med">\operatorname{median}</dt><dd><b>The middle value</b> of the sorted column. Half of the values are below it.</dd>
+  <dt data-t="iqr">\mathrm{IQR}</dt><dd><b>The interquartile range:</b> the width of the middle half of the values, from the value a quarter of the rows lie below to the value three quarters lie below. Median and IQR hardly react to a few extreme values, so robust scaling is the choice when such values would distort mean and standard deviation.</dd>
+  <dt data-t="log">\log</dt><dd><b>The logarithm.</b> It turns “ten times as much” into “one fixed step more”. Use it for counts and amounts where most values are small and a few are huge, and apply one of the scalings above afterwards.</dd>
+  <dt data-t="one">1 +</dt><dd><b>Adding one first</b> makes the formula work for zero, because the logarithm of 0 does not exist and \(\log 1 = 0\).</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> <i>Min–max:</i> the values 30, 45 and 60 become 0, 0.5 and 1. Add one faulty reading of 300, and 30, 45 and 60 become 0, 0.06 and 0.11: almost the same number. <i>Robust:</i> for 30, 40, 50, 60 and 300 the median is 50 and the middle half runs from 40 to 60, so IQR = 20. The values become −1, −0.5, 0, 0.5 and 12.5. The four ordinary values keep their spacing; the faulty one stands far out. <i>Log:</i> the amounts 0, 9, 99 and 999 become 0, 2.30, 4.61 and 6.91 with the natural logarithm. Every tenfold increase adds the same 2.30.</p></div>
+</div>
+
+<p>The mean, standard deviation, minimum, maximum and median in these formulas are <b>fitted quantities</b>. They are calculated from the training rows and then applied unchanged to validation rows, test rows and the rows that arrive in real use.</p>
+
+<section class="lab" data-lab="scale">
+ <h4>Change the unit and k-NN changes its mind</h4>
+ <p class="sub">k-NN on bill length and body mass. The data never change; only the units that the distance is computed in. Data: Palmer penguins, 249 training and 84 test birds.</p>
+ <p class="try"><b>Try</b> raw units: one gram counts as much as one millimetre, so the map turns into horizontal bands of body mass and Adelie and Chinstrap, which weigh about the same, cannot be told apart. Switch mass to kilograms and the bands turn vertical. Only a common scale lets both features speak.</p>
+</section>
+
+<h3>Categories and gaps</h3>
+<p class="plain">A model can only calculate with numbers. A column with words, such as “near the ocean” or “inland”, has to be translated. The safe translation gives every word its own yes/no column. Empty cells need a decision as well: the usual one is to write a typical value into the gap and to note in an extra column that there was a gap.</p>
+<p>A categorical feature has no numeric meaning until you give it one. <b>One-hot encoding</b> creates one column per category that holds a 1 if the row belongs to the category and a 0 otherwise. It is the safe default for linear models, k-NN and networks.</p>
+<table class="t">
+ <tr><th>Island (original column)</th><th>Biscoe</th><th>Dream</th><th>Torgersen</th></tr>
+ <tr><td>Dream</td><td>0</td><td>1</td><td>0</td></tr>
+ <tr><td>Biscoe</td><td>1</td><td>0</td><td>0</td></tr>
+ <tr><td>Torgersen</td><td>0</td><td>0</td><td>1</td></tr>
+</table>
+<p><b>Ordinal codes</b> number the categories 0, 1, 2 and so on, which imposes an order. Trees can work with them, because a tree only asks “is the code below a cut-off”. A linear model would treat category 4 as twice category 2, which is meaningless for islands. <b>Target encoding</b> replaces each category by the average target of that category. It handles hundreds of categories compactly, and it is a leak unless the averages for each row are calculated from other rows (“out-of-fold”).</p>
+<p>Missing values need a decision too. Filling a gap with a stand-in value is called imputation. The usual choice is the training median for a numeric column and the most frequent category for a categorical one. When the fact that a value is missing may itself be informative, add a 0/1 column that marks the gap. Histogram-based gradient boosting (unit 12) accepts missing values directly and learns which branch they should follow.</p>
+
+<section class="lab" data-lab="rows" data-wide>
+ <h4>Seven rows on their way through a pipeline</h4>
+ <p class="sub">Real rows from the California housing training set. Tick a step and watch what it does to the table. Changed cells are highlighted. Every number a step needs was learned from the 16,512 training rows.</p>
+ <p class="try"><b>Try</b> the steps in order. After the last one every column is on a comparable scale and nothing is missing or textual: this matrix, and not the raw table, is what the model sees.</p>
+</section>
+
+<table class="t">
+ <tr><th>Model family</th><th>Scaling</th><th>Categories</th><th>Missing values</th></tr>
+ <tr><td>k-NN, SVM, k-means, PCA</td><td>required</td><td>one-hot</td><td>impute</td></tr>
+ <tr><td>Linear and logistic regression</td><td>needed with regularisation</td><td>one-hot</td><td>impute, add an indicator</td></tr>
+ <tr><td>Neural networks</td><td>required</td><td>one-hot or learned embeddings</td><td>impute</td></tr>
+ <tr><td>Trees, forests, boosting</td><td>not needed: splits depend on order only</td><td>ordinal codes or native categorical support</td><td>native in histogram boosting; otherwise impute</td></tr>
+</table>
+
+<h3>Leakage: when training data knows too much</h3>
+<p class="plain">Leakage is cheating without meaning to. Somewhere, a piece of the answer or a piece of the test data has slipped into what the model learns from. The measured score looks wonderful, and the model disappoints as soon as it is used for real.</p>
+<p>Leakage means the model was fitted with information that will not be available when it is used. The validation score rises, sometimes spectacularly, and performance in use does not follow. It arrives by three main routes.</p>
+<ul>
+ <li><b>Preparation fitted on all rows.</b> A scaler, an imputer or a step that picks the most promising columns has seen the validation rows and has shaped the features with them.</li>
+ <li><b>A feature that is a consequence of the target.</b> In the bank-marketing data the duration of the phone call predicts a sale very well. It is also unknown until the call is over.</li>
+ <li><b>Rows that are not independent.</b> The same patient, customer or time period sits on both sides of the split. Unit 6 covers splits by group and by time.</li>
+</ul>
+
+<figure class="fig dia">
+<svg viewBox="0 0 980 226" role="img" aria-label="Two ways to combine feature selection with cross-validation: fitted on all five folds, which leaks, or on the four training folds only">
+ <defs><marker id="ar2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="currentColor"/></marker></defs>
+ <g class="b"><text x="8" y="50">Leaky</text><text x="8" y="158">Clean</text></g>
+ <g class="m"><text x="8" y="66">prepare,</text><text x="8" y="80">then split</text><text x="8" y="174">split,</text><text x="8" y="188">then prepare</text><text x="110" y="22">rows used to fit scaler, imputer, selector</text><text x="110" y="130">rows used to fit scaler, imputer, selector</text></g>
+ <g fill="var(--soft)" stroke="currentColor" stroke-width="1.5">
+  <rect x="110" y="34" width="58" height="34"/><rect x="168" y="34" width="58" height="34"/><rect x="226" y="34" width="58" height="34"/><rect x="284" y="34" width="58" height="34"/>
+  <rect x="110" y="142" width="58" height="34"/><rect x="168" y="142" width="58" height="34"/><rect x="226" y="142" width="58" height="34"/><rect x="284" y="142" width="58" height="34"/>
+ </g>
+ <rect x="342" y="34" width="58" height="34" fill="var(--hi)" stroke="currentColor" stroke-width="1.5"/>
+ <rect x="342" y="142" width="58" height="34" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4"/>
+ <g text-anchor="middle"><text x="139" y="56">fold 1</text><text x="197" y="56">fold 2</text><text x="255" y="56">fold 3</text><text x="313" y="56">fold 4</text><text x="371" y="56" style="fill:var(--hiink)">fold 5</text>
+  <text x="139" y="164">fold 1</text><text x="197" y="164">fold 2</text><text x="255" y="164">fold 3</text><text x="313" y="164">fold 4</text><text x="371" y="164">fold 5</text></g>
+ <g fill="none" stroke="currentColor" stroke-width="1.5">
+  <path d="M408 51h44M408 159h44M660 51h44M660 159h44" marker-end="url(#ar2)"/>
+  <rect x="456" y="26" width="204" height="50" rx="6"/><rect x="456" y="134" width="204" height="50" rx="6"/><rect x="708" y="26" width="264" height="50" rx="6"/><rect x="708" y="134" width="264" height="50" rx="6"/>
+ </g>
+ <g text-anchor="middle"><text x="558" y="48" class="b">fitted preparation</text><text x="558" y="156" class="b">fitted preparation</text><text x="840" y="48" class="b">model scored on fold 5</text><text x="840" y="156" class="b">model scored on fold 5</text></g>
+ <g text-anchor="middle" class="m"><text x="558" y="65">has seen fold 5</text><text x="558" y="173">has never seen fold 5</text><text x="840" y="65">score is too good to be true</text><text x="840" y="173">score estimates new data</text>
+  <text x="371" y="88">validation rows leak in</text><text x="371" y="196">held out</text></g>
+ <text x="110" y="218" class="m">The clean lane repeats for every fold: the preparation is refitted five times. A scikit-learn Pipeline does this for you.</text>
+</svg>
+<figcaption><b>The order of two steps decides whether the score can be trusted.</b> Anything that learns from data belongs inside the cross-validation loop, on the training folds only.</figcaption>
+</figure>
+
+<section class="lab" data-lab="leak">
+ <h4>Predicting real labels from pure noise</h4>
+ <p class="sub">Each column is random noise, so no model can beat the majority-class rate honestly. The 20 columns that correlate best with the labels are selected, then a logistic regression is cross-validated. Labels: the 569 breast-cancer diagnoses. <b>Features: simulated noise.</b> Averages over five noise draws, computed with scikit-learn.</p>
+ <p class="try"><b>Try</b> more candidate columns. With more noise to choose from, the selector finds columns that match the labels better by chance. Selected outside cross-validation, they have already seen the validation rows, and the score climbs. Inside, it stays where it belongs.</p>
+</section>
+
+<h3>The pipeline is the unit of modelling</h3>
+<p class="plain">The cure for the first kind of leak is a habit, and software enforces it for you. Chain all preparation steps and the model into one object, called a pipeline. Whenever that object is trained, every step inside learns its numbers from the same training rows and from nothing else.</p>
+<p>Put every fitted step and the model into one <code>Pipeline</code>, and cross-validate, tune and deploy that object. Nothing can then be fitted on rows it should not see, and the preparation used in real operation is exactly the one that was validated.</p>
+<div data-code="setup"></div>
+<div data-code="pipe"></div>
+<div data-code="scale"></div>
+<div data-code="leak"></div>
+<p>The score in this output is the AUC, a ranking quality between 0.5 (guessing) and 1 (perfect) that unit 5 explains. An AUC of 0.935 falls to 0.798 once the feature that is only known afterwards is removed. The second number is the one a campaign planner can expect. No algorithm detects this kind of leak; it takes someone who knows when each field is written.</p>
+<div data-code="select"></div>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>Audit every feature with one question: when is this value known?</b> Fields filled in after the event, status codes that are updated later, and totals that include the outcome period are the usual suspects. A single feature with implausibly high importance is the typical symptom.</li>
+  <li><b>Compute aggregates as of the prediction date.</b> “Average order value” must use orders before the snapshot, not the customer's whole history. In SQL this is a filter on the date, and it is easy to forget.</li>
+  <li><b>Split by entity when entities repeat.</b> If one customer contributes many rows, keep all of them on the same side of the split. Otherwise the model is rewarded for recognising the customer.</li>
+  <li><b>Ship the pipeline, not the model.</b> The fitted imputer medians and scaler statistics are part of the model. Saving only the estimator and re-deriving the preparation in another system is the classic source of training-serving skew.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://scikit-learn.org/stable/common_pitfalls.html">scikit-learn, <i>Common pitfalls and recommended practices</i></a>: inconsistent preprocessing and data leakage with short examples.</li>
+ <li><a href="https://doi.org/10.1145/2382577.2382579">Kaufman, Rosset, Perlich and Stitelman (2012), <i>Leakage in data mining: formulation, detection, and avoidance</i></a>: the standard taxonomy.</li>
+ <li><a href="https://doi.org/10.1016/j.patter.2023.100804">Kapoor and Narayanan (2023), <i>Leakage and the reproducibility crisis in machine-learning-based science</i></a>: how often published results fail for this reason.</li>
+ <li><a href="https://hastie.su.domains/ElemStatLearn/">Hastie, Tibshirani and Friedman</a>, section 7.10.2, “The wrong and right way to do cross-validation”: the origin of the noise experiment in the lab.</li>
+</ul>

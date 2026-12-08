@@ -54,10 +54,25 @@ course/
 │   ├── loan_applications.csv   simulated: with a documented bias mechanism
 │   ├── reviews.csv             simulated: short product reviews
 │   └── make_datasets.py        regenerates all four, deterministically
-└── notebooks/
-    ├── course_utils.py    plotting style, palette, helpers, dataset loaders
-    └── 00_… 20_….ipynb    the course itself
+├── notebooks/
+│   ├── course_utils.py    plotting style, palette, helpers, dataset loaders
+│   └── 00_… 20_….ipynb    the course itself
+└── interactive/           a browser course with live charts on the same topics (see below)
 ```
+
+### The interactive companion
+
+The folder [`interactive/`](interactive/README.md) holds a second, shorter way through the material: twenty units that run in the
+browser, with 44 labs in which you move a slider and watch a model react, code cells with real output, and one executed notebook
+per unit. It is written for readers without a background in mathematics: every idea comes first in everyday words, and each of
+its 112 formulas is explained symbol by symbol and worked through with numbers. It uses real open data sets throughout and adds
+two introductory units on neural networks and fine-tuning. It takes about 17 hours and needs no installation:
+
+```bash
+python -m http.server --directory interactive/site 8000     # then open http://localhost:8000
+```
+
+[`interactive/README.md`](interactive/README.md) lists the units next to the notebooks that treat the same topic in depth.
 
 ---
 
@@ -184,6 +199,8 @@ Apple silicon) and Windows.
 ## Licence and attribution
 
 The notebooks are teaching material: use them, adapt them, teach from them. The bundled
-CSVs are synthetic and carry no restrictions. The real datasets are redistributed by
+CSVs in `data/` are synthetic and carry no restrictions. The folder `interactive/` bundles
+cleaned copies of open real data sets; their sources and terms are listed in
+[`interactive/README.md`](interactive/README.md#data). The real datasets are redistributed by
 scikit-learn under their own terms, and each is cited where it is used. The references are
 listed so you can go to the primary sources — please do.
