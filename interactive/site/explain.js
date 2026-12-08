@@ -55,6 +55,27 @@ function cards(root, prefix) {
   }
 }
 
+/* A formula line that is wider than its card wraps after an = or + at the outer level (app.css allows that). A line that is only a
+   little too long, or that contains one piece too wide to wrap, is scaled down instead, to about half at most; beyond that it scrolls.
+   All lines of one card get the same size. */
+function eqScale(eq) {
+  const html = eq.querySelector('.katex-html'); if (!html || !eq.clientWidth) return 1;
+  const cs = getComputedStyle(eq), avail = eq.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2, indent = parseFloat(getComputedStyle(html).paddingLeft) || 0;
+  const w = [...html.querySelectorAll(':scope > .katex-base')].map(b => b.getBoundingClientRect().width), total = w.reduce((x, y) => x + y, 0);
+  const need = total <= avail * 1.18 ? total : Math.max(w[0] || 0, ...w.slice(1).map(x => x + indent));
+  return need > avail ? Math.max(0.52, avail / need) : 1;
+}
+function fitCard(box) {
+  const eqs = [...box.querySelectorAll('.eq')]; for (const eq of eqs) eq.style.fontSize = '';
+  const k = Math.min(1, ...eqs.map(eqScale));
+  if (k < 1) for (const eq of eqs) eq.style.fontSize = (parseFloat(getComputedStyle(eq).fontSize) * k).toFixed(2) + 'px';
+}
+let fitTimer;
+C.fitFormulas = () => { for (const box of document.querySelectorAll('.fx, .demo')) fitCard(box); };
+const fitSoon = () => { clearTimeout(fitTimer); fitTimer = setTimeout(C.fitFormulas, 120); };
+window.addEventListener('resize', fitSoon);
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', fitSoon);      // widths change when the maths fonts arrive
+
 /* ---------- glossary ---------- */
 let G = [], byTerm = new Map(), matcher = null, groupOf = [];
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -126,6 +147,7 @@ C.explain = (root, prefix, unit) => {
   }
   for (const p of root.querySelectorAll('.plain')) p.prepend($('span', { class: 'pl', text: p.dataset.label || 'In plain words' }));
   cards(root, prefix); inlineMaths(root); linkGlossary(root, unit);
+  setTimeout(C.fitFormulas, 0); setTimeout(C.fitFormulas, 400);      // the text is attached to the page right after this call
 };
 
 /* ---------- small demos on the reference pages ---------- */
@@ -139,7 +161,7 @@ C.demos = {
       const part = xs.slice(0, n), total = part.reduce((a, v) => a + v, 0);
       tex(out, `\\sum_{i=1}^{${n}} x_i = ${part.join(' + ')} = ${total} \\qquad\\quad \\frac{1}{${n}} \\sum_{i=1}^{${n}} x_i = ${+(total / n).toFixed(2)}`, true);
     };
-    C.slider(ctl, { label: 'Upper limit n', min: 1, max: xs.length, step: 1, value: n, on: v => { n = v; draw(); } }); draw();
+    C.slider(ctl, { label: 'Upper limit n', min: 1, max: xs.length, step: 1, value: n, on: v => { n = v; draw(); fitCard(el); } }); draw();
   }
 };
 

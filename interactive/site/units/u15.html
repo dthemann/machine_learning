@@ -87,7 +87,7 @@
 
 <div class="fx">
  <h4>Where the contributions come from: the Shapley value</h4>
- <div class="eq">\T{phi}{\varphi_j} = \T{avg}{\frac{1}{p!} \sum_{\text{orders}}} \Bigl[ \T{with}{f(\text{features before } j,\ \text{and } j)} - \T{without}{f(\text{features before } j)} \Bigr]</div>
+ <div class="eq">\T{phi}{\varphi_j} = \T{avg}{\frac{1}{p!} \sum_{\text{orders}}} \allowbreak \Bigl[ \T{with}{f(\text{features before } j,\ \text{and } j)} - \T{without}{f(\text{features before } j)} \Bigr]</div>
  <p class="say"><b>Read it as:</b> “imagine the features being revealed to the model one after another. Note by how much the prediction moves at the moment feature j is revealed. Average this over every possible order of revealing.”</p>
  <dl>
   <dt data-t="phi">\varphi_j</dt><dd><b>The contribution of feature \(j\)</b> to the prediction for one row.</dd>

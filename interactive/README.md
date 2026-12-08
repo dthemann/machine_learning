@@ -5,9 +5,16 @@ The notebooks derive every method and implement it from scratch. This course sho
 as live charts: you move a slider and watch a decision boundary, a loss curve or a metric react.
 Every chart runs on real data, and every code snippet is shown with the output of a real run.
 
+The course is written so that it can be followed without a background in mathematics. Every unit opens with the idea in
+everyday terms, every section starts with a paragraph in plain words, and every formula sits in a card that says it aloud,
+explains each symbol and calculates it once with numbers. The exact, technical text follows in each case, so nothing is left out
+for readers who know the subject.
+
 | | |
 |---|---|
-| **20 units in 5 parts** | about 13 h 40 min of work, planned for three weeks at under 6 hours a week |
+| **20 units in 5 parts** | about 17 h 10 min of work, planned for four weeks at under 6 hours a week |
+| **112 formula cards** | each formula typeset, read aloud in a sentence, explained symbol by symbol and worked through with numbers |
+| **234 glossary terms** | one or two plain sentences each; words with a dotted underline in the text open them on the spot |
 | **44 labs** | interactive experiments that run in the browser, without Python; 34 further charts and diagrams |
 | **102 code cells** | scikit-learn, LightGBM, XGBoost, SHAP, Optuna, statsmodels and PyTorch, each with the output of a real run |
 | **20 notebooks** | the code of every unit, executed, in `notebooks/` |
@@ -31,47 +38,55 @@ Progress and quiz answers are kept in the browser's local storage.
 | # | Unit | Minutes | Data | Notebooks of this repository on the same topic |
 |---|---|---|---|---|
 | | **Part I · Foundations** | | | |
-| 1 | The learning problem and the workflow | 35 | Palmer penguins | 00, 05 |
-| 2 | Preparing data without leaking | 40 | California housing, bank marketing | 04, 05 |
-| 3 | Linear regression and regression metrics | 40 | Diabetes progression | 06 |
-| 4 | Regularisation and bias–variance | 40 | Bike sharing, diabetes | 05, 06 |
-| 5 | Logistic regression and classification metrics | 45 | Breast-cancer diagnostics | 07 |
-| 6 | Validation: how sure is the score? | 40 | ESOL solubility, bank marketing | 05, 12 |
+| 1 | The learning problem and the workflow | 40 | Palmer penguins | 00, 05 |
+| 2 | Preparing data without leaking | 50 | California housing, bank marketing | 04, 05 |
+| 3 | Linear regression and regression metrics | 55 | Diabetes progression | 06 |
+| 4 | Regularisation and bias–variance | 50 | Bike sharing, diabetes | 05, 06 |
+| 5 | Logistic regression and classification metrics | 60 | Breast-cancer diagnostics | 07 |
+| 6 | Validation: how sure is the score? | 45 | ESOL solubility, bank marketing | 05, 12 |
 | | **Part II · Model families** | | | |
-| 7 | k-nearest neighbours | 35 | Palmer penguins | 08 |
-| 8 | Naive Bayes and discriminant analysis | 35 | Palmer penguins, SMS spam | 08, 14 |
-| 9 | Support vector machines | 40 | Breast-cancer diagnostics | 11 |
-| 10 | Decision trees | 40 | Palmer penguins, telco churn | 09 |
-| 11 | Random forests | 40 | Palmer penguins, ESOL solubility | 10 |
-| 12 | Gradient boosting | 45 | Bike sharing, California housing | 10 |
+| 7 | k-nearest neighbours | 45 | Palmer penguins | 08 |
+| 8 | Naive Bayes and discriminant analysis | 45 | Palmer penguins, SMS spam | 08, 14 |
+| 9 | Support vector machines | 50 | Breast-cancer diagnostics | 11 |
+| 10 | Decision trees | 50 | Palmer penguins, telco churn | 09 |
+| 11 | Random forests | 50 | Palmer penguins, ESOL solubility | 10 |
+| 12 | Gradient boosting | 55 | Bike sharing, California housing | 10 |
 | | **Part III · Tuning and trust** | | | |
-| 13 | Hyperparameter tuning strategies | 45 | California housing | 12 |
-| 14 | Imbalance, thresholds and calibration | 45 | Bank marketing | 07 |
-| 15 | Interpreting models | 40 | California housing, telco churn | 17 |
+| 13 | Hyperparameter tuning strategies | 50 | California housing | 12 |
+| 14 | Imbalance, thresholds and calibration | 55 | Bank marketing | 07 |
+| 15 | Interpreting models | 50 | California housing, telco churn | 17 |
 | | **Part IV · Structure and time** | | | |
-| 16 | Clustering | 40 | Palmer penguins, California housing | 13 |
-| 17 | Dimensionality reduction | 40 | Handwritten digits, breast cancer | 14 |
-| 18 | Time-series forecasting | 45 | Bike sharing, airline passengers | 16 |
+| 16 | Clustering | 55 | Palmer penguins, California housing | 13 |
+| 17 | Dimensionality reduction | 50 | Handwritten digits, breast cancer | 14 |
+| 18 | Time-series forecasting | 55 | Bike sharing, airline passengers | 16 |
 | | **Part V · Neural networks** | | | |
-| 19 | Neural networks: training and tuning | 45 | Handwritten digits, bike sharing | not covered by the notebooks |
-| 20 | Fine-tuning and judging generated output | 45 | SMS spam, rated sentence pairs | 15 (text features only) |
+| 19 | Neural networks: training and tuning | 60 | Handwritten digits, bike sharing | not covered by the notebooks |
+| 20 | Fine-tuning and judging generated output | 60 | SMS spam, rated sentence pairs | 15 (text features only) |
 
-Each unit has the same parts: a short explanation, two to four labs, the tuning choices of the method in one table,
-code cells with real output, ways to apply the method at work, a four-question quiz and further reading.
+Each unit has the same parts: the idea in everyday terms with the key words of the unit, the explanation with a
+plain-words paragraph at the start of every section, formula cards, two to four labs, the tuning choices of the method in one
+table, code cells with real output, ways to apply the method at work, a four-question quiz and further reading.
+
+Two pages belong to all units. **How to read the formulas** (`#notation`) explains letters, Greek letters, the sum sign,
+logarithms, probabilities and slopes, and lists every formula card of the course. The **glossary** (`#glossary`) holds all terms
+with a search field. The minutes assume that you read the formula cards and work the labs.
 
 ## What is in this folder
 
 ```
 interactive/
 ├── site/            the course: index.html, app.js (page framework), ml.js (models that run in the browser),
+│   │                explain.js (formula cards, word hints, glossary and notation pages), glossary.js (the terms)
 │   ├── units/       one HTML text and one script per unit
+│   ├── pages/       the page “How to read the formulas”
 │   ├── code/        the code cells of every unit with their stored output
-│   └── data/        the data behind the charts, precomputed from the real data sets
+│   ├── data/        the data behind the charts, precomputed from the real data sets; formulas.json lists the formula cards
+│   └── vendor/      KaTeX, the library that typesets the formulas
 ├── notebooks/       one executed Jupyter notebook per unit, requirements.txt, and data/ with the data sets
 ├── src/             the code cells of every unit as plain Python files (the single source for page and notebook)
 ├── pre/             scripts that compute what the charts show and write site/data/
 ├── tools/           build scripts: run the cells, build the notebooks, prepare the data
-└── test/            checks of ml.js against scikit-learn, and a headless-browser check of every unit
+└── test/            checks of ml.js against scikit-learn, of every worked example, and headless-browser checks of every unit
 ```
 
 ## Run the notebooks
@@ -144,12 +159,45 @@ python tools/build_nb.py --check    # compare all stored notebooks with the page
 (`cd pre && python u07.py`). Units 18 to 20 execute their page cells inside the precompute script, so the charts and
 the printed output cannot drift apart.
 
+### Formula cards, word hints and the glossary
+
+Formulas are written as TeX in the unit texts and typeset in the browser by KaTeX, which is stored in `site/vendor/katex`
+(fonts included, so no network is needed). A formula card is plain HTML:
+
+```html
+<div class="fx">
+ <h4>Mean absolute error</h4>
+ <div class="eq">\mathrm{MAE} = \T{avg}{\frac{1}{n} \sum_{i=1}^{n}} \T{err}{|y_i - \hat y_i|}</div>
+ <p class="say"><b>Read it as:</b> “the average size of the errors”.</p>
+ <dl>
+  <dt data-t="err">|y_i - \hat y_i|</dt><dd><b>The size of one error.</b> …</dd>
+  <dt data-t="avg">\frac{1}{n} \sum_{i=1}^{n}</dt><dd><b>The average over all rows.</b> …</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> …</p></div>
+</div>
+```
+
+`\T{key}{…}` marks a part of the formula, and the row with the same `data-t` explains it; `site/explain.js` gives both the
+same colour and links them on hover. Inline maths is written as `\( … \)`. A paragraph with `class="plain"` is shown as
+“In plain words”. Terms are defined once in `site/glossary.js`; the same file feeds the glossary page and the dotted word
+hints in the text. After changing formula cards, refresh the list on the notation page:
+
+```bash
+python tools/formula_index.py       # writes site/data/formulas.json
+```
+
+To update KaTeX: `npm pack katex`, unpack the archive, then `python tools/vendor_katex.py <unpacked folder>`.
+
 ## Checks
 
 ```bash
 node test/test_ml.js                              # ml.js against reference values from scikit-learn (test/ref.py writes them)
+python test/examples.py                           # recalculates the worked example of every formula card
+node test/explain_check.js 07 notation glossary   # headless Chrome: formulas typeset, every part explained, fits a phone screen
 node test/montage.js 07 test/out/u07.png          # loads unit 7 in headless Chrome, reports console errors, saves a contact sheet
 ```
+
+`test/examples.py` needs NumPy, SciPy and scikit-learn. `explain_check.js` without arguments checks all units and both pages.
 
 The browser checks need Node with Playwright. Set `CHROME` to the path of a Chrome or Chromium binary to use an installed browser.
 
@@ -157,3 +205,5 @@ The browser checks need Node with Playwright. Set `CHROME` to the path of a Chro
 
 The course text, the scripts and the page framework were written for this repository. The data sets remain under the
 terms of their sources listed above. Unit 20 quotes seven short sentence pairs from the STS Benchmark as examples.
+`site/vendor/katex` contains KaTeX 0.19.1 (MIT licence, text in `site/vendor/katex/LICENSE.txt`); its style sheet embeds
+the fonts that ship with the KaTeX package.

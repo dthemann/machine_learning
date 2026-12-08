@@ -41,9 +41,9 @@ function index() {
   if (next && done.size) { res.href = '#unit-' + next.id; res.textContent = `Continue with unit ${+next.id}`; } else if (!next) { res.href = '#index'; res.textContent = 'All units complete'; }
 }
 function plan() {
-  const weeks = [['Week 1', '01', '07'], ['Week 2', '08', '14'], ['Week 3', '15', '20']], tb = document.getElementById('planTab');
+  const weeks = [['Week 1', '01', '05'], ['Week 2', '06', '10'], ['Week 3', '11', '15'], ['Week 4', '16', '20']], tb = document.getElementById('planTab');
   tb.replaceChildren($('tr', null, $('th', { text: 'Week' }), $('th', { text: 'Units' }), $('th', { text: 'What you can do afterwards' }), $('th', { class: 'n', text: 'Core time' })));
-  const after = ['Frame a prediction problem, prepare data safely, fit and judge linear and logistic models, validate properly, use k-NN.', 'Choose among the main model families, tune them systematically, and set decision thresholds on calibrated probabilities.', 'Explain a model, find structure without labels, forecast with honest backtests, and train or fine-tune a small network.'];
+  const after = ['Frame a prediction problem, prepare data safely, fit linear and logistic models, and read their metrics.', 'Validate properly and say how sure a score is. Use k-NN, naive Bayes, support vector machines and decision trees.', 'Use forests and boosting, tune them systematically, set decision thresholds on calibrated probabilities, and explain a model.', 'Find structure without labels, forecast with honest backtests, and train or fine-tune a small network.'];
   weeks.forEach(([w, a, b], i) => { const us = C.UNITS.filter(u => u.id >= a && u.id <= b); tb.append($('tr', null, $('td', { text: w }), $('td', { text: `${+a}–${+b}: ` + us.map(u => u.t.split(':')[0]).join(' · ') }), $('td', { text: after[i] }), $('td', { class: 'n', text: hm(us.reduce((s, u) => s + u.min, 0)) }))); });
   tb.append($('tr', null, $('td', { text: 'Total' }), $('td'), $('td'), $('td', { class: 'n', text: hm(C.UNITS.reduce((s, u) => s + u.min, 0)) })));
 }

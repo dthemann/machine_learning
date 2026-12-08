@@ -1,7 +1,8 @@
 // CHROME=/path/to/chrome node test/explain_check.js [01 02 ... | notation glossary]
 // Loads units and reference pages in a headless browser at desktop and phone width and reports what the plain-language layer
 // could get wrong: formulas that KaTeX rejects, \( ... \) left untypeset, formula parts without a row in the symbol table
-// (and rows without a part), missing glossary entries, console errors, and horizontal overflow at 390 px.
+// (and rows without a part), missing glossary entries, console errors, horizontal overflow at 390 px, and formula lines that
+// neither wrap nor shrink enough to fit a 390 px screen.
 const http = require('http'), fs = require('fs'), path = require('path');
 let pw; try { pw = require('playwright'); } catch (e) { pw = require(path.join(require('child_process').execSync('npm root -g').toString().trim(), 'playwright')); }
 const ROOT = path.join(__dirname, '..', 'site'), MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
@@ -36,6 +37,7 @@ const probe = () => {
     await page.setViewportSize({ width: 390, height: 800 }); await page.waitForTimeout(500);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth);
     if (wide > 391) errs.push(`page is ${wide} px wide at a 390 px screen`);
+    for (const id of await page.evaluate(() => [...document.querySelectorAll('.fx .eq, .demo .eq')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => (e.closest('.fx') || { id: 'the demo' }).id))) errs.push(`a formula line of ${id} does not fit a 390 px screen (it scrolls)`);
     const all = [...info.problems, ...errs]; bad += all.length;
     console.log(`${name.padEnd(9)} ${String(info.cards).padStart(2)} formula cards, ${String(info.hints).padStart(3)} word hints  ${all.length ? 'PROBLEMS' : 'ok'}`); for (const p of all) console.log('   ' + p);
     await page.close();

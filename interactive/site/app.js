@@ -183,26 +183,26 @@ C.cm = (parent, names = ['negative', 'positive']) => { const box = $('div', { cl
 /* ---------- course structure ---------- */
 C.PARTS = ['Foundations', 'Model families', 'Tuning and trust', 'Structure and time', 'Networks'];
 C.UNITS = [
-  ['01', 0, 35, 'The learning problem and the workflow', 'What a model is, why we hold data back, and what a baseline is for', 'Palmer penguins'],
-  ['02', 0, 40, 'Preparing data without leaking', 'Scaling, encoding, missing values, and the pipeline that keeps test data out of training', 'California housing · bank marketing'],
-  ['03', 0, 40, 'Linear regression and regression metrics', 'Least squares, residuals, and what MAE, RMSE and R² each reward', 'Diabetes progression'],
-  ['04', 0, 40, 'Regularisation and bias–variance', 'Ridge, lasso, and the one trade-off behind every tuning decision', 'Bike sharing · diabetes'],
-  ['05', 0, 45, 'Logistic regression and classification metrics', 'Probabilities, thresholds, the confusion matrix, ROC and precision–recall', 'Breast-cancer diagnostics'],
-  ['06', 0, 40, 'Validation: how sure is the score?', 'Cross-validation, learning curves, and the uncertainty of an estimate', 'ESOL solubility · bank marketing'],
-  ['07', 1, 35, 'k-nearest neighbours', 'Prediction by similarity, and why distance fails in high dimensions', 'Palmer penguins'],
-  ['08', 1, 35, 'Naive Bayes and discriminant analysis', 'Classifiers that model how each class generates its data', 'Palmer penguins · SMS spam'],
-  ['09', 1, 40, 'Support vector machines', 'Margins, support vectors and kernels', 'Breast-cancer diagnostics'],
-  ['10', 1, 40, 'Decision trees', 'Recursive splits, impurity and pruning', 'Palmer penguins · telco churn'],
-  ['11', 1, 40, 'Random forests', 'Many decorrelated trees, out-of-bag error and honest importances', 'Palmer penguins · ESOL solubility'],
-  ['12', 1, 45, 'Gradient boosting', 'Trees that correct each other, one small step at a time', 'Bike sharing · California housing'],
-  ['13', 2, 45, 'Hyperparameter tuning strategies', 'Grid, random, Bayesian and early-stopping searches on a real response surface', 'California housing'],
-  ['14', 2, 45, 'Imbalance, thresholds and calibration', 'Rare positives, error costs, and probabilities you can trust', 'Bank marketing'],
-  ['15', 2, 40, 'Interpreting models', 'Permutation importance, partial dependence and SHAP', 'California housing · telco churn'],
-  ['16', 3, 40, 'Clustering', 'k-means, hierarchies, DBSCAN, mixtures, and judging clusters without labels', 'Palmer penguins · California housing'],
-  ['17', 3, 40, 'Dimensionality reduction', 'PCA, t-SNE and UMAP: what each preserves and what it distorts', 'Handwritten digits · breast cancer'],
-  ['18', 3, 45, 'Time-series forecasting', 'Splits that respect time, baselines, lag features and backtesting', 'Bike sharing · airline passengers'],
-  ['19', 4, 45, 'Neural networks: training and tuning', 'Backpropagation, optimisers, learning rates and regularisation', 'Handwritten digits · bike sharing'],
-  ['20', 4, 45, 'Fine-tuning and judging generated output', 'Transfer learning, freezing, LoRA, and metrics when there is no single right answer', 'SMS spam · rated sentence pairs']
+  ['01', 0, 40, 'The learning problem and the workflow', 'What a model is, why we hold data back, and what a baseline is for', 'Palmer penguins'],
+  ['02', 0, 50, 'Preparing data without leaking', 'Scaling, encoding, missing values, and the pipeline that keeps test data out of training', 'California housing · bank marketing'],
+  ['03', 0, 55, 'Linear regression and regression metrics', 'Least squares, residuals, and what MAE, RMSE and R² each reward', 'Diabetes progression'],
+  ['04', 0, 50, 'Regularisation and bias–variance', 'Ridge, lasso, and the one trade-off behind every tuning decision', 'Bike sharing · diabetes'],
+  ['05', 0, 60, 'Logistic regression and classification metrics', 'Probabilities, thresholds, the confusion matrix, ROC and precision–recall', 'Breast-cancer diagnostics'],
+  ['06', 0, 45, 'Validation: how sure is the score?', 'Cross-validation, learning curves, and the uncertainty of an estimate', 'ESOL solubility · bank marketing'],
+  ['07', 1, 45, 'k-nearest neighbours', 'Prediction by similarity, and why distance fails in high dimensions', 'Palmer penguins'],
+  ['08', 1, 45, 'Naive Bayes and discriminant analysis', 'Classifiers that model how each class generates its data', 'Palmer penguins · SMS spam'],
+  ['09', 1, 50, 'Support vector machines', 'Margins, support vectors and kernels', 'Breast-cancer diagnostics'],
+  ['10', 1, 50, 'Decision trees', 'Recursive splits, impurity and pruning', 'Palmer penguins · telco churn'],
+  ['11', 1, 50, 'Random forests', 'Many decorrelated trees, out-of-bag error and honest importances', 'Palmer penguins · ESOL solubility'],
+  ['12', 1, 55, 'Gradient boosting', 'Trees that correct each other, one small step at a time', 'Bike sharing · California housing'],
+  ['13', 2, 50, 'Hyperparameter tuning strategies', 'Grid, random, Bayesian and early-stopping searches on a real response surface', 'California housing'],
+  ['14', 2, 55, 'Imbalance, thresholds and calibration', 'Rare positives, error costs, and probabilities you can trust', 'Bank marketing'],
+  ['15', 2, 50, 'Interpreting models', 'Permutation importance, partial dependence and SHAP', 'California housing · telco churn'],
+  ['16', 3, 55, 'Clustering', 'k-means, hierarchies, DBSCAN, mixtures, and judging clusters without labels', 'Palmer penguins · California housing'],
+  ['17', 3, 50, 'Dimensionality reduction', 'PCA, t-SNE and UMAP: what each preserves and what it distorts', 'Handwritten digits · breast cancer'],
+  ['18', 3, 55, 'Time-series forecasting', 'Splits that respect time, baselines, lag features and backtesting', 'Bike sharing · airline passengers'],
+  ['19', 4, 60, 'Neural networks: training and tuning', 'Backpropagation, optimisers, learning rates and regularisation', 'Handwritten digits · bike sharing'],
+  ['20', 4, 60, 'Fine-tuning and judging generated output', 'Transfer learning, freezing, LoRA, and metrics when there is no single right answer', 'SMS spam · rated sentence pairs']
 ].map(([id, part, min, t, s, data]) => ({ id, part, min, t, s, data }));
 C.READY = 20;   // units written so far; raised as the course is completed
 C.unit = (id, def) => { C.defs[id] = def; };

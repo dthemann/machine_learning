@@ -20,7 +20,7 @@
 
 <div class="fx">
  <h4>What a positive result is worth: precision depends on the base rate</h4>
- <div class="eq">\text{precision} = \frac{\T{tp}{\T{sens}{\text{sensitivity}} \cdot \T{prev}{\pi}}}{\T{tp}{\text{sensitivity} \cdot \pi} + \T{fp}{(1 - \T{spec}{\text{specificity}}) \cdot (1 - \T{prev}{\pi})}}</div>
+ <div class="eq">\text{precision} = \frac{\T{tp}{\T{sens}{\text{sensitivity}} \cdot\nobreak \T{prev}{\pi}}}{\T{tp}{\text{sensitivity} \cdot\nobreak \pi} + \T{fp}{(1 - \T{spec}{\text{specificity}}) \cdot\nobreak (1 - \T{prev}{\pi})}}</div>
  <p class="say"><b>Read it as:</b> “the share of real positives among all flagged cases: the positives that are found, divided by these plus the negatives that are flagged by mistake”. This is Bayes' rule of unit 8.</p>
  <dl>
   <dt data-t="prev">\pi</dt><dd><b>The base rate, also called prevalence:</b> the share of positives among all cases, written with the Greek letter pi. Here it is a share and has nothing to do with the circle number.</dd>
@@ -54,7 +54,7 @@
 
 <div class="fx">
  <h4>Balanced class weights</h4>
- <div class="eq">\T{w}{w_k} = \frac{\T{n}{n}}{\T{K}{K} \cdot \T{nk}{n_k}}</div>
+ <div class="eq">\T{w}{w_k} = \frac{\T{n}{n}}{\T{K}{K} \cdot\nobreak \T{nk}{n_k}}</div>
  <p class="say"><b>Read it as:</b> “the weight of a class is the number of all rows divided by the number of classes times the number of rows in that class”. This is what <code>class_weight="balanced"</code> calculates.</p>
  <dl>
   <dt data-t="w">w_k</dt><dd><b>The weight of class \(k\).</b> The loss of every row of this class is multiplied by it. With these weights each class contributes the same total to the loss, however few rows it has.</dd>
@@ -81,7 +81,8 @@
 
 <div class="fx">
  <h4>When acting pays: the threshold from cost and value</h4>
- <div class="eq">\text{act if}\quad \T{p}{p} \cdot \T{v}{v} \gt \T{c}{c} \qquad\text{that is}\qquad \T{p}{p} \gt \T{t}{\frac{c}{v}}</div>
+ <div class="eq">\text{act if}\quad \T{p}{p} \cdot\nobreak \T{v}{v} \gt\nobreak \T{c}{c}</div>
+ <div class="eq">\text{that is}\quad \T{p}{p} \gt\nobreak \T{t}{\frac{c}{v}}</div>
  <div class="eq">\T{ts}{t^{*}} = \frac{\T{cfp}{C_{\mathrm{FP}}}}{\T{cfp}{C_{\mathrm{FP}}} + \T{cfn}{C_{\mathrm{FN}}}}</div>
  <p class="say"><b>Read them as:</b> “act when the probability of success times its value exceeds the cost of acting, that is when the probability exceeds cost divided by value” and “the best threshold is the cost of a false alarm divided by the sum of the costs of a false alarm and of a miss”.</p>
  <dl>
@@ -98,7 +99,7 @@
 
 <div class="fx">
  <h4>The profit of a calling list</h4>
- <div class="eq">\text{profit} = \T{v}{v} \cdot \T{tp}{\mathrm{TP}} - \T{c}{c} \cdot \bigl(\T{tp}{\mathrm{TP}} + \T{fp}{\mathrm{FP}}\bigr)</div>
+ <div class="eq">\text{profit} = \T{v}{v} \cdot\nobreak \T{tp}{\mathrm{TP}} - \T{c}{c} \cdot\nobreak \bigl(\T{tp}{\mathrm{TP}} +\nobreak \T{fp}{\mathrm{FP}}\bigr)</div>
  <p class="say"><b>Read it as:</b> “the value of a success times the number of successes, minus the cost of a call times the number of calls”.</p>
  <dl>
   <dt data-t="v">v</dt><dd><b>The value of one subscription.</b></dd>

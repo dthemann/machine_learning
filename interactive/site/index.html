@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Machine Learning Course</title>
-<meta name="claude:search" content="Interactive course on classical machine learning in twenty units. Each unit explains one model family or evaluation topic with live labs on real open datasets, Python snippets shown with their real output, tuning tables and a quiz. It looks like a technical atlas: decision maps, charts, a course index and a study plan. Also findable as ML tutorial, scikit-learn course, statistical learning explainer.">
+<meta name="claude:search" content="Interactive course on classical machine learning in twenty units, written for readers without a background in mathematics. Each unit starts with the idea in everyday terms, explains every formula symbol by symbol with a worked numeric example, and adds live labs on real open datasets, Python snippets shown with their real output, tuning tables and a quiz. A glossary and a guide to reading formulas are included. It looks like a technical atlas: decision maps, charts, formula cards, a course index and a study plan. Also findable as ML tutorial, machine learning for beginners, scikit-learn course, statistical learning explainer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=JetBrains+Mono:wght@400;500;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&display=swap" rel="stylesheet">
@@ -41,7 +41,7 @@ h1,h2,h3,h4{margin:0;text-wrap:balance}
 .facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 22px}
 .facts div{border-top:3px solid var(--ink);padding-top:7px}
 .facts b{display:block;font:700 clamp(22px,2.4vw,30px)/1.1 var(--disp);font-stretch:110%;white-space:nowrap}
-.facts span{font:500 13px/1.25 var(--disp);color:var(--mute)}
+.facts span{display:block;font:500 13px/1.3 var(--disp);color:var(--mute);margin-top:3px}
 .cta{display:flex;flex-wrap:wrap;gap:10px}
 .cta a{display:inline-flex;align-items:center;min-height:46px;padding:0 18px;border-radius:9px;border:1px solid var(--ink);font:650 15.5px var(--disp);text-decoration:none}
 .cta a.p{background:var(--hi);color:var(--hiink);border-color:transparent}
@@ -60,9 +60,9 @@ h1,h2,h3,h4{margin:0;text-wrap:balance}
   <div>
    <div class="eyebrow">Classical machine learning · twenty units · real data</div>
    <h1>Every model draws a <span class="mark">different map</span> of the same data</h1>
-   <p class="lede">A reference course on the models behind most tabular prediction. Each unit shows how one family draws its boundary, which settings matter, how to tune them, and how to tell whether the result is any good.</p>
-   <div class="facts"><div><b>20</b><span>units in five parts</span></div><div><b id="fLabs">44</b><span>live labs</span></div><div><b id="fCode">102</b><span>code cells with real output</span></div><div><b>13 h 40</b><span>core time</span></div></div>
-   <div class="cta"><a class="p" id="resume" href="#unit-01">Start with unit 1</a><a href="#index">See all units</a></div>
+   <p class="lede">A course on the models behind most tabular prediction. Every idea comes first in everyday words and then exactly, and every formula is taken apart symbol by symbol. Each unit shows how one family draws its boundary, which settings matter, how to tune them, and how to tell whether the result is any good.</p>
+   <div class="facts"><div><b>20</b><span>units in five parts</span></div><div><b>44</b><span>live labs on real data</span></div><div><b>112</b><span>formulas taken apart</span></div><div><b>17 h 10</b><span>core time</span></div></div>
+   <div class="cta"><a class="p" id="resume" href="#unit-01">Start with unit 1</a><a href="#index">See all units</a><a href="#notation">How to read the formulas</a></div>
   </div>
   <div class="map" id="heroMap">
    <p class="mh">333 penguins, two bill measurements, eight models. Pick one and watch the map change.</p>
@@ -73,11 +73,18 @@ h1,h2,h3,h4{margin:0;text-wrap:balance}
 <style>
 .how{padding:clamp(26px,4vw,50px) 0;border-bottom:1px solid var(--rule);background:var(--pan)}
 .how h2,.sec h2{font:750 clamp(25px,2.8vw,34px)/1.1 var(--disp);font-stretch:112%;letter-spacing:-.02em;margin-bottom:6px}
-.how .hg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px;margin-top:18px}
+.how .hg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 26px;margin-top:18px}
 .how .hg div{border-top:1px solid var(--ink);padding-top:10px;font-size:15.5px;line-height:1.45}
 .how .hg b{display:block;font:650 16px/1.3 var(--disp);margin-bottom:4px}
 .how p.in{max-width:70ch;margin:0}
-@media(max-width:980px){.how .hg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.newb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 26px;margin-top:30px;padding-top:20px;border-top:2px solid var(--ink)}
+.newb h3{font:700 20px/1.2 var(--disp);font-stretch:110%;margin-bottom:6px}
+.newb p{margin:0;font-size:15.5px;line-height:1.45}
+.newb a{display:block;padding:14px 16px;border:1px solid var(--rule);border-radius:10px;background:var(--bg);text-decoration:none}
+.newb a:hover{border-color:var(--ink)}
+.newb a b{display:block;font:650 16.5px/1.3 var(--disp);margin-bottom:4px}
+.newb a span{display:block;font:400 14.5px/1.45 var(--disp);color:var(--mute)}
+@media(max-width:980px){.how .hg{grid-template-columns:repeat(2,minmax(0,1fr))}.newb{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.how .hg{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section class="how">
@@ -85,11 +92,17 @@ h1,h2,h3,h4{margin:0;text-wrap:balance}
   <h2>How each unit works</h2>
   <p class="in">The units build on each other but each also stands alone as a reference. Plan one sitting per unit. Quiz answers and progress are stored in this browser only.</p>
   <div class="hg">
-   <div><b>Core text and pictures</b>The mechanism, its equation, and the problem it solves, with a figure wherever a figure says it faster.</div>
+   <div><b>The idea in everyday terms</b>Each unit opens with a comparison from daily life and the handful of words it needs. Every section then begins with a paragraph in plain words, before the exact text and its figures.</div>
+   <div><b>Formulas taken apart</b>Each formula is typeset, said aloud in one sentence, explained part by part, and calculated once with numbers. Point at a part and its explanation lights up.</div>
    <div><b>Labs on real data</b>Small working models in your browser. Move a setting and watch the boundary, the error and the metric respond.</div>
    <div><b>Tune it</b>A table of the settings that matter, what each one does, and the range worth searching.</div>
    <div><b>Code with real output</b>Short Python snippets, each run for this course and shown with what it printed. The same code is in the companion notebooks.</div>
    <div><b>Apply it, check yourself</b>Where the idea changes a real decision, then four questions that explain themselves.</div>
+  </div>
+  <div class="newb">
+   <div><h3>New to the subject?</h3><p>School mathematics is enough. Nothing in the notation is assumed, and the code is there for those who want it. Two pages help along the way; every unit links to them.</p></div>
+   <a href="#notation"><b>How to read the formulas</b><span>Letters, Greek letters, the sum sign, logarithms, chances and slopes, each with a small example. Followed by a list of all 112 formulas of the course.</span></a>
+   <a href="#glossary"><b>Glossary</b><span>234 terms, each in one or two plain sentences. Words with a dotted underline in the text open the same explanations on the spot.</span></a>
   </div>
  </div>
 </section>
@@ -124,8 +137,8 @@ h1,h2,h3,h4{margin:0;text-wrap:balance}
 
 <section class="sec" id="plan">
  <div class="wrap">
-  <h2>Three weeks inside a six-hour budget</h2>
-  <p>Each week stays under five hours of core time, which leaves about an hour for the notebooks. The time per unit assumes you work the labs, not only read them.</p>
+  <h2>Four weeks inside a six-hour budget</h2>
+  <p>Five units a week. Each week stays under five hours of core time, which leaves more than an hour for the notebooks. The time per unit assumes that you read the formula cards and work the labs. If the subject is familiar, skip the everyday introductions and the paragraphs marked “In plain words”. That saves about an hour, and the core then fits into three weeks of about five and a half hours.</p>
   <div class="scroll"><table class="t" id="planTab"></table></div>
  </div>
 </section>
@@ -139,10 +152,10 @@ h1,h2,h3,h4{margin:0;text-wrap:balance}
 </section>
 
 <style>
-.notes .ng{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(18px,3vw,40px)}
+.notes .ng{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(18px,3vw,40px)}
 .notes h3{font:700 18.5px/1.25 var(--disp);margin-bottom:8px}
 .notes p{font-size:16px}
-@media(max-width:760px){.notes .ng{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){.notes .ng{grid-template-columns:minmax(0,1fr)}}
 footer{padding:26px 0 50px;font:400 13.5px/1.5 var(--disp);color:var(--mute)}
 </style>
 <section class="sec notes" id="notes">
@@ -151,6 +164,7 @@ footer{padding:26px 0 50px;font:400 13.5px/1.5 var(--disp);color:var(--mute)}
   <div class="ng">
    <div><h3>Code examples</h3><p>Every snippet was executed on 8 December 2026 with Python 3.13, scikit-learn 1.9.1, pandas 3.0, LightGBM 4.7, XGBoost 3.4, Optuna 5.1, SHAP 0.54, statsmodels 0.15, umap-learn 0.6 and PyTorch 2.15. The output under each snippet is what that run printed. The companion notebooks contain the same code and the data files, so they run offline. Newer library versions can change numbers in the last digit.</p></div>
    <div><h3>Labs</h3><p>Labs that react instantly run small models in your browser, written in JavaScript for this course and checked against scikit-learn on the same data. Where a lab explores an experiment too heavy for a browser, the results were computed beforehand with scikit-learn and the lab lets you move through them. Each lab says which data it uses.</p></div>
+   <div><h3>Worked examples</h3><p>The numbers in the “With numbers” part of every formula card come from the data and the code output of the same unit, and a script that ships with the course recalculates all of them. Where an example uses invented numbers to keep the arithmetic short, it says so. Everyday comparisons are aids to understanding; where a comparison stops fitting, the exact text takes over.</p></div>
   </div>
  </div>
 </section>

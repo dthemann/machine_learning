@@ -64,8 +64,9 @@ course/
 
 The folder [`interactive/`](interactive/README.md) holds a second, shorter way through the material: twenty units that run in the
 browser, with 44 labs in which you move a slider and watch a model react, code cells with real output, and one executed notebook
-per unit. It uses real open data sets throughout and adds two introductory units on neural networks and fine-tuning. It takes
-about 14 hours and needs no installation:
+per unit. It is written for readers without a background in mathematics: every idea comes first in everyday words, and each of
+its 112 formulas is explained symbol by symbol and worked through with numbers. It uses real open data sets throughout and adds
+two introductory units on neural networks and fine-tuning. It takes about 17 hours and needs no installation:
 
 ```bash
 python -m http.server --directory interactive/site 8000     # then open http://localhost:8000

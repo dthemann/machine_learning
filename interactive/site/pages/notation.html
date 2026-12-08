@@ -30,24 +30,26 @@
 <p class="plain">Greek letters are used when the ordinary alphabet runs out, and by convention for two things: settings you choose yourself, and properties of the data such as its average and spread. They are ordinary placeholders with unfamiliar shapes.</p>
 <div class="scroll"><table class="sym">
  <tr><th>Symbol</th><th>Say</th><th>Usual meaning in this course</th><th>Where</th></tr>
- <tr><td>\(\alpha\)</td><td>alpha</td><td>The strength of a penalty; also a smoothing amount.</td><td>Units 4, 8, 10, 20</td></tr>
- <tr><td>\(\lambda\)</td><td>lambda</td><td>The strength of a penalty in general formulas.</td><td>Unit 1</td></tr>
- <tr><td>\(\gamma\)</td><td>gamma</td><td>How far the influence of one training point reaches in a kernel.</td><td>Unit 9</td></tr>
- <tr><td>\(\eta,\; \nu\)</td><td>eta, nu</td><td>The learning rate: the size of one improvement step.</td><td>Units 12, 19</td></tr>
+ <tr><td>\(\alpha\)</td><td>alpha</td><td>Most often a setting you choose: the strength of a penalty (units 4 and 10), a smoothing amount (unit 8), a factor that sets the size of a correction (unit 20). In unit 9, \(\alpha_i\) is the say that one training point has in the decision, and training sets it.</td><td>Units 4, 8, 9, 10, 20</td></tr>
+ <tr><td>\(\beta\)</td><td>beta</td><td>A second dial next to a first one: how much more recall counts than precision in the score \(F_\beta\) (unit 5), and how much of the previous step is kept when training with momentum (unit 19).</td><td>Units 5, 19</td></tr>
+ <tr><td>\(\lambda\)</td><td>lambda</td><td>The strength of a penalty: in the general recipe of a penalised model (unit 1), on the leaf values of boosted trees (unit 12), and as weight decay in a network (unit 19).</td><td>Units 1, 12, 19</td></tr>
+ <tr><td>\(\gamma\)</td><td>gamma</td><td>How far the influence of one training point reaches in a kernel.</td><td>Units 9, 13</td></tr>
+ <tr><td>\(\eta,\; \nu\)</td><td>eta, nu</td><td>The learning rate: the size of one improvement step. Boosting writes \(\nu\), neural networks write \(\eta\).</td><td>Units 12, 19</td></tr>
  <tr><td>\(\mu\)</td><td>mu</td><td>A mean, or the centre of a group of points.</td><td>Units 8, 16</td></tr>
- <tr><td>\(\sigma\)</td><td>sigma (small)</td><td>A standard deviation; \(\sigma^2\) is a variance. In unit 5, \(\sigma(z)\) is also the name of the S-shaped function that turns a number into a probability.</td><td>Units 4, 5, 11</td></tr>
- <tr><td>\(\rho\)</td><td>rho</td><td>A correlation: a number between −1 and 1 that says how closely two things move together.</td><td>Units 11, 17, 20</td></tr>
+ <tr><td>\(\sigma\)</td><td>sigma (small)</td><td>A standard deviation: the usual distance of values from their mean. \(\sigma^2\) is a variance. In unit 17, \(\sigma_i\) is the width of a bell curve around one point. In unit 5, \(\sigma(z)\) is something else: the name of the S-shaped function that turns a number into a probability.</td><td>Units 4, 5, 8, 11, 17</td></tr>
+ <tr><td>\(\rho\)</td><td>rho</td><td>A correlation: a number between −1 and 1 that says how closely two things move together (units 11 and 20). In unit 4 it is the mixing share between two penalties.</td><td>Units 4, 11, 20</td></tr>
+ <tr><td>\(\pi\)</td><td>pi</td><td>A share: the part of all cases that belongs to one class or group (units 14 and 16). Only in the bell-curve formula of unit 8 is it the circle number 3.14.</td><td>Units 8, 14, 16</td></tr>
  <tr><td>\(\varphi\)</td><td>phi</td><td>The contribution of one feature to one prediction.</td><td>Unit 15</td></tr>
- <tr><td>\(\varepsilon\)</td><td>epsilon</td><td>A small quantity: random noise, or a small radius.</td><td>Units 4, 16</td></tr>
- <tr><td>\(\Sigma\)</td><td>sigma (capital)</td><td>The instruction “add up”, explained below.</td><td>Everywhere</td></tr>
+ <tr><td>\(\varepsilon\)</td><td>epsilon</td><td>A small quantity: a small radius around a point (unit 16), or a tiny number that only prevents a division by zero (unit 19).</td><td>Units 16, 19</td></tr>
+ <tr><td>\(\Sigma\)</td><td>sigma (capital)</td><td>The instruction “add up”, explained below. One exception: in unit 16, \(\Sigma_k\) with a small letter at its foot and nothing above or below it is the name of a table that describes the shape of one cloud of points.</td><td>Everywhere</td></tr>
 </table></div>
 
 <h3>Small marks on letters</h3>
 <p class="plain">Marks above, below and beside a letter do not change which quantity is meant. They say which one of many, or which version.</p>
 <div class="scroll"><table class="sym">
  <tr><th>Symbol</th><th>Say</th><th>Meaning</th><th>Example</th></tr>
- <tr><td>\(x_i\)</td><td>x i, or x sub i</td><td>A subscript is a label that says which one. \(x_i\) is the value of row number \(i\).</td><td>\(x_1 = 30\) is the first patient's value, \(x_2 = 24\) the second's.</td></tr>
- <tr><td>\(x_{ij}\)</td><td>x i j</td><td>Two labels: row \(i\), feature \(j\). One cell of the table.</td><td>\(x_{2,3}\): patient 2, third measurement.</td></tr>
+ <tr><td>\(x_i\)</td><td>x i, or x sub i</td><td>A subscript is a small tag that says which one. \(x_i\) is the value of row number \(i\).</td><td>\(x_1 = 30\) is the first patient's value, \(x_2 = 24\) the second's.</td></tr>
+ <tr><td>\(x_{ij}\)</td><td>x i j</td><td>Two tags: row \(i\), feature \(j\). One cell of the table.</td><td>\(x_{2,3}\): patient 2, third measurement.</td></tr>
  <tr><td>\(\hat y\)</td><td>y hat</td><td>A hat marks something that was estimated from data.</td><td>\(y = 233\) was measured, \(\hat y = 220\) was predicted.</td></tr>
  <tr><td>\(\bar x\)</td><td>x bar</td><td>A bar marks the average over all rows.</td><td>Values 2, 4, 9: \(\bar x = 5\).</td></tr>
  <tr><td>\(x^2\)</td><td>x squared</td><td>A raised number is a power: multiply the value by itself that many times.</td><td>\(5^2 = 25\), \(2^3 = 8\).</td></tr>
@@ -94,7 +96,7 @@
 <p class="plain">Two functions appear wherever chances or growth are involved. The exponential turns adding into multiplying. The logarithm is its reverse and turns multiplying into adding. That is the only property the course needs.</p>
 <div class="fx">
  <h4>The logarithm turns “times” into “plus”</h4>
- <div class="eq">\T{log}{\log}(\T{a}{a} \cdot \T{b}{b}) = \log \T{a}{a} + \log \T{b}{b}</div>
+ <div class="eq">\T{log}{\log}(\T{a}{a} \cdot\nobreak \T{b}{b}) = \log \T{a}{a} + \log \T{b}{b}</div>
  <div class="eq">\T{log}{\log}_{10} 1000 = 3 \quad\text{because}\quad 10^{3} = 1000</div>
  <p class="say"><b>Read it as:</b> “the logarithm of a product is the sum of the logarithms”. The logarithm of a number asks: to which power must the base be raised to give this number?</p>
  <dl>

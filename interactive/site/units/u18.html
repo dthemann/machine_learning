@@ -19,7 +19,7 @@
 
 <div class="fx">
  <h4>A series taken apart</h4>
- <div class="eq">\T{y}{y_t} = \T{T}{T_t} \times \T{S}{S_t} \times \T{R}{R_t}</div>
+ <div class="eq">\T{y}{y_t} = \T{T}{T_t} \times\nobreak \T{S}{S_t} \times\nobreak \T{R}{R_t}</div>
  <p class="say"><b>Read it as:</b> “the value at time t is the trend at that time, times the seasonal factor of that time, times a remainder”. This is the multiplicative form. In the additive form the three parts are added.</p>
  <dl>
   <dt data-t="y">y_t</dt><dd><b>The observed value at time \(t\).</b> The small \(t\) counts the time steps: months for the airline series, days for the bikes.</dd>
@@ -86,7 +86,7 @@
 <div class="fx">
  <h4>What the model is asked to predict: a ratio to the recent level</h4>
  <div class="eq">\T{r}{\text{ratio}_{t,h}} = \frac{\T{y}{y_{t+h}}}{\T{lev}{\bar y_{t}^{(7)}}}</div>
- <div class="eq">\T{f}{\hat y_{t+h}} = \T{rh}{\widehat{\text{ratio}}_{t,h}} \cdot \T{lev}{\bar y_{t}^{(7)}}</div>
+ <div class="eq">\T{f}{\hat y_{t+h}} = \T{rh}{\widehat{\text{ratio}}_{t,h}} \cdot\nobreak \T{lev}{\bar y_{t}^{(7)}}</div>
  <p class="say"><b>Read them as:</b> “the target is the value h days ahead divided by the average of the seven days up to the forecast day” and “the forecast is the predicted ratio times that average”.</p>
  <dl>
   <dt data-t="y">y_{t+h}</dt><dd><b>The rentals \(h\) days after the forecast day \(t\).</b> Known for past rows, which makes training possible.</dd>
@@ -130,8 +130,8 @@
 
 <div class="fx">
  <h4>Bias and coverage</h4>
- <div class="eq">\T{bias}{\text{bias}} = \T{avg}{\frac{1}{n} \sum_{i=1}^{n}} \bigl( \T{f}{\hat y_i} - \T{y}{y_i} \bigr)</div>
- <div class="eq">\T{cov}{\text{coverage}} = \frac{\T{in}{\text{number of actual values inside their interval}}}{\T{n}{n}}</div>
+ <div class="eq">\T{bias}{\text{bias}} = \T{avg}{\frac{1}{n} \sum_{i=1}^{n}} \bigl( \T{f}{\hat y_i} -\nobreak \T{y}{y_i} \bigr)</div>
+ <div class="eq">\T{cov}{\text{coverage}} = \frac{\T{in}{\begin{gathered}\text{number of actual values}\\[-3pt] \text{inside their interval}\end{gathered}}}{\T{n}{n}}</div>
  <p class="say"><b>Read them as:</b> “the average of forecast minus actual, with the sign kept” and “the share of actual values that fell inside the forecast range”.</p>
  <dl>
   <dt data-t="f">\hat y_i</dt><dd><b>The forecast</b> number \(i\).</dd>
@@ -159,7 +159,7 @@
 
 <div class="fx">
  <h4>The pinball loss: a loss that aims at a percentile</h4>
- <div class="eq">\T{L}{L_q(y, \hat y)} = \begin{cases} \T{under}{q \cdot (y - \hat y)} &amp; \text{if } y \ge \hat y \\ \T{over}{(1 - q) \cdot (\hat y - y)} &amp; \text{if } y \lt \hat y \end{cases}</div>
+ <div class="eq">\T{L}{L_q(y, \hat y)} = \begin{cases} \T{under}{q \cdot\nobreak (y - \hat y)} &amp; \text{if } y \ge \hat y \\ \T{over}{(1 - q) \cdot\nobreak (\hat y - y)} &amp; \text{if } y \lt \hat y \end{cases}</div>
  <p class="say"><b>Read it as:</b> “if the actual value is above the forecast, the miss is charged at the rate q; if it is below, at the rate one minus q”.</p>
  <dl>
   <dt data-t="L">L_q(y, \hat y)</dt><dd><b>The loss for one forecast \(\hat y\) and one actual value \(y\).</b> The curly bracket lists two cases; use the line whose condition holds.</dd>

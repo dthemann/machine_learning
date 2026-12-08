@@ -118,7 +118,7 @@
 
 <div class="fx">
  <h4>F1: one number that is high only if precision and recall both are</h4>
- <div class="eq">F_1 = \frac{2 \cdot \T{P}{\text{precision}} \cdot \T{R}{\text{recall}}}{\T{P}{\text{precision}} + \T{R}{\text{recall}}}</div>
+ <div class="eq">F_1 = \frac{2 \cdot\nobreak \T{P}{\text{precision}} \cdot\nobreak \T{R}{\text{recall}}}{\T{P}{\text{precision}} + \T{R}{\text{recall}}}</div>
  <p class="say"><b>Read it as:</b> “two times precision times recall, divided by their sum”.</p>
  <dl>
   <dt data-t="P">\text{precision}</dt><dd><b>The share of alarms that are real.</b></dd>
@@ -151,7 +151,7 @@
 <div class="fx">
  <h4>The ROC curve and the area under it</h4>
  <div class="eq">\T{fpr}{\text{false-positive rate}} = \frac{\T{fp}{\mathrm{FP}}}{\T{fp}{\mathrm{FP}} + \T{tn}{\mathrm{TN}}}</div>
- <div class="eq">\T{auc}{\mathrm{AUC}} = P\bigl(\T{sp}{s_{+}} \gt \T{sn}{s_{-}}\bigr)</div>
+ <div class="eq">\T{auc}{\mathrm{AUC}} = P\bigl(\T{sp}{s_{+}} \gt\nobreak \T{sn}{s_{-}}\bigr)</div>
  <p class="say"><b>Read them as:</b> “of all real negatives, the share that was flagged anyway” and “the AUC is the probability that a randomly picked positive case gets a higher score than a randomly picked negative case”.</p>
  <dl>
   <dt data-t="fpr" data-text>false-positive rate</dt><dd><b>The horizontal axis of the ROC curve.</b> It equals one minus the specificity.</dd>
@@ -169,7 +169,7 @@
 
 <div class="fx">
  <h4>The Brier score: squared error for probabilities</h4>
- <div class="eq">\text{Brier} = \T{avg}{\frac{1}{n} \sum_{i=1}^{n}} \bigl( \T{p}{p_i} - \T{y}{y_i} \bigr)^{2}</div>
+ <div class="eq">\text{Brier} = \T{avg}{\frac{1}{n} \sum_{i=1}^{n}} \bigl( \T{p}{p_i} -\nobreak \T{y}{y_i} \bigr)^{2}</div>
  <p class="say"><b>Read it as:</b> “the average squared difference between the predicted probability and what happened”.</p>
  <dl>
   <dt data-t="p">p_i</dt><dd><b>The predicted probability of “yes”</b> for case \(i\).</dd>

@@ -94,7 +94,7 @@
 
 <div class="fx">
  <h4>Impurity-based importance: how much a feature was used in building the trees</h4>
- <div class="eq">\T{imp}{\text{importance}_j} \;\propto\; \T{sum}{\sum_{\text{splits on } j}} \T{w}{\frac{n_{\text{node}}}{n}} \cdot \T{g}{\text{gain}}</div>
+ <div class="eq">\T{imp}{\text{importance}_j} \;\propto\; \T{sum}{\sum_{\text{splits on } j}} \T{w}{\frac{n_{\text{node}}}{n}} \cdot\nobreak \T{g}{\text{gain}}</div>
  <p class="say"><b>Read it as:</b> “the importance of feature j is proportional to the gains of all splits that used it, each weighted by the share of rows that passed through the split”.</p>
  <dl>
   <dt data-t="imp">\text{importance}_j</dt><dd><b>The importance of feature number \(j\).</b> The sign \(\propto\) reads “is proportional to”: at the end all importances are divided by their total, so that they add up to 1.</dd>

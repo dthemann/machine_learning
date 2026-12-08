@@ -190,8 +190,10 @@ details.dt th{position:sticky;top:0;background:var(--pan);color:var(--ink);font-
 .fx{background:var(--pan);border:1px solid var(--rule);border-radius:12px;margin:18px 0 26px;max-width:980px;overflow:clip;scroll-margin-top:70px}
 .fx>h4{font:700 18px/1.3 var(--disp);margin:0;padding:14px 18px 0}
 .fx .tag{font:700 12px/1 var(--mono);background:var(--ink);color:var(--bg);padding:4px 7px;border-radius:4px;margin-right:9px;vertical-align:2px;white-space:nowrap}
-.fx .eq{padding:20px 18px 14px;overflow-x:auto;overflow-y:hidden;font-size:1.42em}
-.fx .eq .katex-display{margin:0;text-align:left}.fx .eq .katex-display>.katex{text-align:left}
+.fx .eq{padding:20px 18px 7px;overflow-x:auto;overflow-y:hidden;font-size:1.42em}
+.fx .eq .katex-display{margin:0;text-align:left}.fx .eq .katex-display>.katex{text-align:left;white-space:normal}
+.fx .eq .katex-display>.katex>.katex-html{padding-left:1.1em;text-indent:-1.1em}      /* a long line wraps after = or +; the continuation is indented */
+.fx .eq .katex-html>.katex-base{text-indent:0;margin-bottom:.3em}
 .fx .eq+.eq{padding-top:2px}
 .fx>p{margin:0;padding:0 18px 12px;max-width:84ch}
 .fx>p.say{font-size:16.5px}
@@ -232,7 +234,7 @@ table.sym td:nth-child(2){font-style:italic;color:var(--mute)}
 .btn.sm{min-height:28px;padding:3px 9px;font-size:13px;margin-left:4px}
 .nogl .gl{border-bottom:0;cursor:inherit;background:none}
 .demo{background:var(--pan);border:1px solid var(--rule);border-radius:12px;padding:14px 18px 8px;margin:-10px 0 26px;max-width:980px}
-.demo .dctl{max-width:320px}.demo .eq{padding:12px 0 6px;font-size:1.2em;overflow-x:auto;overflow-y:hidden}.demo .eq .katex-display{margin:0;text-align:left}.demo .eq .katex-display>.katex{text-align:left}
+.demo .dctl{max-width:320px}.demo .eq{padding:12px 0 6px;font-size:1.2em;overflow-x:auto;overflow-y:hidden}.demo .eq .katex-display{margin:0;text-align:left}.demo .eq .katex-display>.katex{text-align:left;white-space:normal}.demo .eq .katex-html>.katex-base{margin-bottom:.3em}
 .boxes{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
 .bx{border:1px solid var(--rule);border-radius:8px;padding:6px 12px;color:var(--mute);background:var(--bg)}
 .bx.in{border-color:var(--ink);background:var(--hi);color:var(--hiink)}

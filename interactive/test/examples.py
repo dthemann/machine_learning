@@ -167,6 +167,42 @@ naive_mae = np.abs(air[12:] - air[:-12]).mean(); close(naive_mae, 28.6, 1); clos
 fc, act = np.array([100, 120, 90]), np.array([110, 100, 100]); close((fc - act).mean(), 0); close(np.abs(fc - act).mean(), 13.3, 1)
 pin = lambda q, y, f: q * (y - f) if y >= f else (1 - q) * (f - y); close(pin(0.9, 100, 80), 18); close(pin(0.9, 100, 120), 2); close(pin(0.5, 100, 80), 10); assert 1372 - 4 == 1368
 
+# ---------- unit 19: neural networks ----------
+relu = lambda v: max(0.0, v); close(2 * 0.5 - 1 * 1.0 + 3 * 0.0, 0); close(relu(0 + 0.5), 0.5); close(relu(0 - 0.5), 0)
+assert 64 * 32 == 2048 and 32 * 10 == 320 and 64 * 32 + 32 + 32 * 10 + 10 == 2410 and 64 * 256 + 256 + 256 * 256 + 256 + 256 * 10 + 10 == 85002
+close(-math.log(0.7), 0.36); close(-math.log(0.1), 2.30); close(2.0 - 0.05 * -4, 2.2); close(2.0 - 0.05 * 4, 1.8); assert 3 * 2 == 6
+close(2 / 625, 0.0032, 4); close(1 - 0.003 * 625, -0.875, 3); close(1 - 0.003 * 0.43, 0.9987, 4); close(0.9987 ** 500, 0.52); close(625 / 0.43, 1455, -1)
+v, seq = 0.0, []
+for g in (1, 1, 1): v = 0.9 * v + g; seq.append(round(v, 2))
+assert seq == [1.0, 1.9, 2.71]; close(1 / (1 - 0.9), 10)
+v, seq = 0.0, []
+for g in (1, -1, 1): v = 0.9 * v + g; seq.append(round(v, 2))
+assert seq == [1.0, -0.1, 0.91]; close(0.999 ** 1000, 0.37); close(1 - 0.1 * 0.01, 0.999, 3)
+
+# ---------- unit 20: fine-tuning and judging generated output ----------
+import re
+from collections import Counter
+close((0.2 + 0.4 + 0.9) / 3, 0.5); close((0.9 + 0.7 + 0.2) / 3, 0.6); assert 6651 * 50 == 332550 and 50 * 32 + 32 + 32 + 1 == 1665 and 6651 + 50 == 6701 and 332550 + 1665 == 334215 and 6701 + 1665 == 8366
+assert np.outer([1, 0, 2, 0], [0.5, 0, 1]).tolist() == [[0.5, 0, 1], [0, 0, 0], [1, 0, 2], [0, 0, 0]] and np.linalg.matrix_rank(np.outer([1, 0, 2, 0], [0.5, 0, 1])) == 1
+close(100 * 6701 / 332550, 2, 0); assert 4096 * 4096 == 16777216 and 8 * (4096 + 4096) == 65536 and 32 * 2 * 65536 == 4194304; close(100 * 4194304 / 7e9, 0.06)
+words = lambda t: re.findall(r"[^\W_]+", t.lower())
+def token_f1(c, r): c, r = words(c), words(r); o = sum((Counter(c) & Counter(r)).values()); return 0.0 if o == 0 else 2 * o / (len(c) + len(r))
+def lcs(c, r):
+    c, r = words(c), words(r); T = [[0] * (len(r) + 1) for _ in range(len(c) + 1)]
+    for i, u in enumerate(c):
+        for j, w in enumerate(r): T[i + 1][j + 1] = T[i][j] + 1 if u == w else max(T[i][j + 1], T[i + 1][j])
+    return T[-1][-1]
+close(token_f1("You should never do it.", "You should do it."), 0.89); close(2 * 0.8 * 1 / 1.8, 0.89)
+assert lcs("police killed the gunman", "police kill the gunman") == 3 and lcs("the gunman kill police", "police kill the gunman") == 2; close(token_f1("the gunman kill police", "police kill the gunman"), 1)
+ref, cand = words("The medicine should be taken twice a day after meals."), words("The medicine should be taken twice a week after meals.")
+grams = lambda t, n: Counter(tuple(t[i:i + n]) for i in range(len(t) - n + 1))
+match = [sum((grams(cand, n) & grams(ref, n)).values()) for n in (1, 2, 3, 4)]; assert match == [9, 7, 5, 4] and [len(cand) - n + 1 for n in (1, 2, 3, 4)] == [10, 9, 8, 7]
+close(math.exp(np.mean([math.log((m + 1) / (t + 1)) for m, t in zip(match, (10, 9, 8, 7))])), 0.74)
+dr = np.array([1, 2, 3, 4, 5]) - np.array([2, 1, 3, 5, 4]); assert (dr ** 2).sum() == 4; close(1 - 6 * 4 / (5 * 24), 0.8)
+from scipy.stats import spearmanr
+close(spearmanr([1, 2, 3, 4, 5], [2, 1, 3, 5, 4])[0], 0.8)
+for nn, shown in ((30, 14), (100, 8), (300, 4.5), (1000, 2.5)): close(100 * 1.96 * math.sqrt(0.8 * 0.2 / nn), shown, 0 if shown >= 8 else 1)
+
 # ---------- page "How to read the formulas" ----------
 v = np.array([4, 7, 1, 8, 5]); assert v[:3].sum() == 12 and v.sum() == 25 and v.mean() == 5
 close(np.var([2, 4, 9]), 8.7, 1); assert 2 * 4 * 9 == 72 and 4 * 30 + 0.5 * 100 == 170 and math.hypot(3, 4) == 5

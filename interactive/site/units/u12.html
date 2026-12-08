@@ -18,10 +18,10 @@
 
 <div class="fx">
  <h4>One round of boosting</h4>
- <div class="eq">\text{start:}\quad \T{F}{F_0(x)} = \T{ybar}{\bar y}</div>
- <div class="eq">\text{1. what is left:}\quad \T{r}{r_i} = y_i - \T{F}{F_{m-1}(x_i)}</div>
- <div class="eq">\text{2. a small tree for it:}\quad \T{h}{h_m} \;\text{ fitted to the pairs }\; (x_i,\, \T{r}{r_i})</div>
- <div class="eq">\text{3. a careful step:}\quad \T{F}{F_m(x)} = \T{F}{F_{m-1}(x)} + \T{nu}{\nu} \cdot \T{h}{h_m(x)}</div>
+ <div class="eq">\text{start:}\quad\allowbreak \T{F}{F_0(x)} = \T{ybar}{\bar y}</div>
+ <div class="eq">\text{1. what is left:}\quad\allowbreak \T{r}{r_i} = y_i - \T{F}{F_{m-1}(x_i)}</div>
+ <div class="eq">\text{2. a small tree for it:}\quad\allowbreak \T{h}{h_m} \;\text{ fitted to the pairs }\;\allowbreak (x_i,\, \T{r}{r_i})</div>
+ <div class="eq">\text{3. a careful step:}\quad\allowbreak \T{F}{F_m(x)} = \T{F}{F_{m-1}(x)} + \T{nu}{\nu} \cdot\nobreak \T{h}{h_m(x)}</div>
  <p class="say"><b>Read it as:</b> “begin with the mean of the target. In every round, calculate what the current model still misses for each row, fit a small tree to these misses, and add a fraction of that tree to the model.” The three steps are repeated for round \(m = 1, 2, \dots, M\).</p>
  <dl>
   <dt data-t="F">F_m(x)</dt><dd><b>The model after \(m\) rounds,</b> applied to the case \(x\). \(F_0\) is the starting model and \(F_{m-1}\) the model before the current round. The small number at the bottom counts the rounds.</dd>

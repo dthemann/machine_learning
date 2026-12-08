@@ -50,7 +50,7 @@
 <div class="fx">
  <h4>Manhattan distance and cosine distance</h4>
  <div class="eq">\text{Manhattan:}\quad d(a, b) = \sum_{j=1}^{p} \T{abs}{|a_j - b_j|}</div>
- <div class="eq">\text{cosine:}\quad d(a, b) = 1 - \frac{\T{dot}{a \cdot b}}{\T{len}{\lVert a \rVert\, \lVert b \rVert}}</div>
+ <div class="eq">\text{cosine:}\quad d(a, b) = 1 - \frac{\T{dot}{a \cdot\nobreak b}}{\T{len}{\lVert a \rVert\, \lVert b \rVert}}</div>
  <p class="say"><b>Read them as:</b> “add up the absolute differences in every feature” and “one minus the dot product of the two lists divided by the product of their lengths”.</p>
  <dl>
   <dt data-t="abs">|a_j - b_j|</dt><dd><b>The absolute difference in feature \(j\):</b> its size without the sign. Manhattan distance is the length of the way along a grid of streets, where no diagonal shortcut exists. Without squaring, one large difference dominates less.</dd>

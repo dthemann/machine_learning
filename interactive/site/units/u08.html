@@ -18,7 +18,7 @@
 
 <div class="fx">
  <h4>Bayes' rule</h4>
- <div class="eq">\T{post}{P(y = k \mid x)} = \frac{\T{lik}{p(x \mid y = k)} \cdot \T{prior}{P(y = k)}}{\T{norm}{\sum_{j=1}^{K} p(x \mid y = j) \cdot P(y = j)}}</div>
+ <div class="eq">\T{post}{P(y = k \mid x)} = \frac{\T{lik}{p(x \mid y = k)} \cdot\nobreak \T{prior}{P(y = k)}}{\T{norm}{\sum_{j=1}^{K} p(x \mid y = j) \cdot\nobreak P(y = j)}}</div>
  <p class="say"><b>Read it as:</b> “the probability of class k given the observation equals how well the observation fits class k, times how common class k is, divided by the same product added up over all classes”.</p>
  <dl>
   <dt data-t="post">P(y = k \mid x)</dt><dd><b>The posterior:</b> the probability that the case belongs to class \(k\), after seeing its features \(x\). The bar reads “given”. This is what the classifier reports.</dd>
@@ -33,7 +33,7 @@
 
 <div class="fx">
  <h4>The bell curve: how well a value fits a class</h4>
- <div class="eq">p(x \mid y = k) = \T{scale}{\frac{1}{\sigma_k \sqrt{2\pi}}}\; \T{exp}{\exp}\!\Bigl( -\frac{\T{dist}{(x - \mu_k)^2}}{\T{var}{2\,\sigma_k^{2}}} \Bigr)</div>
+ <div class="eq">p(x \mid\nobreak y =\nobreak k) = \T{scale}{\frac{1}{\sigma_k \sqrt{2\pi}}}\; \T{exp}{\exp}\!\Bigl( -\frac{\T{dist}{(x - \mu_k)^2}}{\T{var}{2\,\sigma_k^{2}}} \Bigr)</div>
  <p class="say"><b>Read it as:</b> “the fit is highest when the value equals the mean of the class, and falls off the further the value lies from that mean, measured in standard deviations of the class”. This is the normal distribution, also called Gaussian.</p>
  <dl>
   <dt>\mu_k</dt><dd><b>The mean of the feature within class \(k\),</b> the Greek letter mu. The centre of the bell.</dd>
@@ -69,9 +69,9 @@
 
 <div class="fx">
  <h4>How many numbers each portrait needs</h4>
- <div class="eq">\text{naive Bayes: }\; \T{K}{K} \cdot 2\,\T{d}{d}</div>
+ <div class="eq">\text{naive Bayes: }\; \T{K}{K} \cdot\nobreak 2\,\T{d}{d}</div>
  <div class="eq">\text{LDA: }\; \T{K}{K}\,\T{d}{d} + \T{cov}{\tfrac{d(d+1)}{2}}</div>
- <div class="eq">\text{QDA: }\; \T{K}{K}\Bigl(\T{d}{d} + \T{cov}{\tfrac{d(d+1)}{2}}\Bigr)</div>
+ <div class="eq">\text{QDA: }\; \T{K}{K}\Bigl(\T{d}{d} +\nobreak \T{cov}{\tfrac{d(d+1)}{2}}\Bigr)</div>
  <p class="say"><b>Read them as:</b> “a mean and a variance per feature and class”; “a mean per feature and class, plus one shared table of covariances”; “a mean per feature and a table of covariances for every class”.</p>
  <dl>
   <dt data-t="K">K</dt><dd><b>The number of classes.</b></dd>
@@ -95,7 +95,7 @@
 
 <div class="fx">
  <h4>The verdict on a message, word by word</h4>
- <div class="eq">\T{lo}{\text{log-odds}(\text{spam} \mid \text{message})} = \T{prior}{\log \frac{P(\text{spam})}{P(\text{ham})}} + \T{sum}{\sum_{w}} \T{n}{n_w} \cdot \T{word}{\log \frac{P(w \mid \text{spam})}{P(w \mid \text{ham})}}</div>
+ <div class="eq">\T{lo}{\text{log-odds}(\text{spam} \mid \text{message})} = \T{prior}{\log \frac{P(\text{spam})}{P(\text{ham})}} + \T{sum}{\sum_{w}} \T{n}{n_w} \cdot\nobreak \T{word}{\log \frac{P(w \mid \text{spam})}{P(w \mid \text{ham})}}</div>
  <p class="say"><b>Read it as:</b> “start from the log-odds of spam before reading the message, then add, for every word, its count times the logarithm of how much more likely the word is in spam than in ham”.</p>
  <dl>
   <dt data-t="lo" data-text>log-odds of spam</dt><dd><b>The result</b> on the log-odds scale of unit 5: 0 means 50:50, positive means spam is more likely. The S-curve of unit 5 turns it into a probability.</dd>
@@ -109,7 +109,7 @@
 
 <div class="fx">
  <h4>The probability of a word in a class, with smoothing</h4>
- <div class="eq">P(w \mid \text{class}) = \frac{\T{c}{\text{count}(w)} + \T{a}{\alpha}}{\T{N}{N_{\text{class}}} + \T{a}{\alpha}\, \T{V}{V}}</div>
+ <div class="eq">P(w \mid\nobreak \text{class}) = \frac{\T{c}{\text{count}(w)} + \T{a}{\alpha}}{\T{N}{N_{\text{class}}} + \T{a}{\alpha}\, \T{V}{V}}</div>
  <p class="say"><b>Read it as:</b> “the number of times the word occurs in the class, plus a small amount, divided by all word occurrences in the class plus that small amount for every word of the vocabulary”.</p>
  <dl>
   <dt data-t="c">\text{count}(w)</dt><dd><b>How often the word occurs in all training messages of the class.</b></dd>
