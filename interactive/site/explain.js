@@ -7,13 +7,25 @@
 'use strict';
 const C = window.C, $ = C.$;
 
+/* KaTeX typesets the formulas. The copy in vendor/katex is used when it is there, so the course works without a network.
+   A hosted copy of the course that leaves the folder out gets the same version from a CDN instead. */
+const KATEX_LOCAL = 'vendor/katex/', KATEX_CDN = 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/';
+async function loadKatex() {
+  await Promise.allSettled([C.loadScript(KATEX_LOCAL + 'katex.min.js'), C.loadCSS(KATEX_LOCAL + 'katex.css')]);
+  if (!window.katex) await Promise.allSettled([C.loadScript(KATEX_CDN + 'katex.min.js'), C.loadCSS(KATEX_CDN + 'katex.min.css')]);
+  if (!window.katex) console.warn('KaTeX could not be loaded: formulas are shown in their raw form.');
+}
 let ready;
-C.explainReady = () => ready || (ready = Promise.all([C.loadCSS('vendor/katex/katex.css'), C.loadScript('vendor/katex/katex.min.js'), C.loadScript('glossary.js')]).then(buildGlossary));
+C.explainReady = () => ready || (ready = Promise.all([loadKatex(), C.loadScript('glossary.js')]).then(buildGlossary));
 
 /* ---------- typesetting ---------- */
 // \T{key}{...} marks a part of a formula; the card links it to the row of the symbol table with the same key
 const KATEX = { throwOnError: false, trust: true, strict: 'ignore' };
-const tex = (el, src, display) => { el.dataset.tex = src; window.katex.render(src, el, { ...KATEX, displayMode: !!display, macros: { '\\T': '\\htmlData{t=#1}{#2}' } }); };
+const tex = (el, src, display) => {
+  el.dataset.tex = src;
+  if (!window.katex) { el.textContent = src.replace(/\\T\{\w+\}/g, '').replace(/\\(?:nobreak|allowbreak|displaystyle)\b ?/g, ''); el.classList.add('rawtex'); return; }      // no typesetter: show the source
+  window.katex.render(src, el, { ...KATEX, displayMode: !!display, macros: { '\\T': '\\htmlData{t=#1}{#2}' } });
+};
 C.tex = tex;
 
 function inlineMaths(root) {
@@ -147,6 +159,7 @@ C.explain = (root, prefix, unit) => {
   }
   for (const p of root.querySelectorAll('.plain')) p.prepend($('span', { class: 'pl', text: p.dataset.label || 'In plain words' }));
   cards(root, prefix); inlineMaths(root); linkGlossary(root, unit);
+  if (!window.katex && root.querySelector('.rawtex')) root.prepend($('div', { class: 'err', text: 'The formula typesetter could not be loaded, so formulas appear in their raw form. Check the connection and reload the page.' }));
   setTimeout(C.fitFormulas, 0); setTimeout(C.fitFormulas, 400);      // the text is attached to the page right after this call
 };
 

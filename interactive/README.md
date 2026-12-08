@@ -188,6 +188,10 @@ python tools/formula_index.py       # writes site/data/formulas.json
 
 To update KaTeX: `npm pack katex`, unpack the archive, then `python tools/vendor_katex.py <unpacked folder>`.
 
+The page looks for KaTeX in `site/vendor/katex` first, so this copy makes no outside request for it. If the folder is left out,
+as in a hosted copy of the course, the same KaTeX version is loaded from the jsDelivr CDN. With neither, the course still works
+and shows the formulas as TeX source with a notice.
+
 ## Checks
 
 ```bash

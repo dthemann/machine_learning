@@ -46,7 +46,8 @@ C.unit('20', {
       load(0);
     },
     async sts({ ctl, out }) {
-      const D = await C.data('u20'), S = D.sts, T = await C.data('u20_sts').catch(() => null), n = S.human.length, K = { f1: ['Token F1', 'token F1'], rl: ['ROUGE-L', 'ROUGE-L'], bleu: ['BLEU', 'BLEU'] }; let key = 'f1';
+      // the sentence texts are optional: they come in data/u20_sts.json (tools/fetch_sts.py) or, in a hosted copy, inside data/u20.json
+      const D = await C.data('u20'), S = D.sts, T = S.s1 ? S : await C.data('u20_sts').catch(() => null), n = S.human.length, K = { f1: ['Token F1', 'token F1'], rl: ['ROUGE-L', 'ROUGE-L'], bleu: ['BLEU', 'BLEU'] }; let key = 'f1';
       C.seg(ctl, { label: 'Metric', options: Object.keys(K).map(k => [k, K[k][0]]), value: key, on: v => { key = v; draw(); } });
       const say = C.msg(ctl), jit = ML.range(n, i => ((i * 7919) % 100) / 100 * 0.16 - 0.08);
       const p = C.plot(out, { w: 900, h: 420, x: [-0.25, 5.25], y: [-0.04, 1.04], xl: 'similarity rating by people (0 = unrelated, 5 = same meaning)', yl: 'metric score', xt: [0, 1, 2, 3, 4, 5], yt: [0, 0.25, 0.5, 0.75, 1], table: false, label: 'Metric score against human similarity rating for 1,379 sentence pairs' });
