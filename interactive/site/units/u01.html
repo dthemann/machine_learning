@@ -1,0 +1,90 @@
+<p class="lede">Machine learning fits a function to examples and is judged on examples it has not seen. This unit sets up the vocabulary and the workflow that every later unit reuses.</p>
+<ul class="goals">
+ <li>State a prediction problem as inputs, target, loss and model family</li>
+ <li>Explain what the test set protects against, and read a gap between training and test scores</li>
+ <li>Compare any model with a baseline before trusting its score</li>
+</ul>
+
+<h3>A model is a function chosen from a family</h3>
+<p>Supervised learning starts from <i>n</i> examples (x<sub>i</sub>, y<sub>i</sub>): a vector of features x and a target y. If y is a number the task is <b>regression</b>; if y is a category it is <b>classification</b>. You choose a family of functions F, for example all straight lines, all trees of depth three, or all networks of a given shape. A training algorithm then searches F for the member that fits the examples best under a loss L.</p>
+<pre class="f">f̂ = argmin<sub>f ∈ F</sub>  (1/n) Σ<sub>i</sub> L(y<sub>i</sub>, f(x<sub>i</sub>))  +  λ·Ω(f)
+        training error                penalty on complexity (unit 4)</pre>
+<p>Three things are yours to decide: the features, the family and the loss. The numbers the algorithm finds are <b>parameters</b>: a slope, a split threshold, a network weight. The numbers you set before training are <b>hyperparameters</b>: k in k-nearest neighbours, the depth of a tree, the strength λ of the penalty. Tuning means choosing hyperparameters, and it needs data the parameters were not fitted on.</p>
+<p>Unsupervised learning has no target. It looks for structure in x alone: groups (unit 16) or a few directions that carry most of the variation (unit 17).</p>
+
+<h3>The score that matters is the one on unseen data</h3>
+<p>Driving the training error to zero is easy. A model that memorises its examples does it, and is useless on the next example. What you want is low expected loss on new data from the same source, E[L(y, f̂(x))]. That quantity cannot be computed, so it is estimated: part of the data is held out, the model never sees it during fitting, and the loss on it stands in for the future. The difference between the training score and the held-out score is the <b>generalisation gap</b>.</p>
+<table class="t">
+ <tr><th>Reading</th><th>Training score</th><th>Test score</th><th>What it means</th></tr>
+ <tr><td>Underfitting</td><td>poor</td><td>poor</td><td>The family is too rigid to follow the pattern. More data will not help; a more flexible model or better features will.</td></tr>
+ <tr><td>Overfitting</td><td>excellent</td><td>clearly worse</td><td>The family is flexible enough to fit noise. Constrain it, or give it more data.</td></tr>
+ <tr><td>Good fit</td><td>good</td><td>close to training</td><td>The model follows the pattern and little else.</td></tr>
+</table>
+
+<section class="lab" data-lab="flex">
+ <h4>One dial from underfitting to overfitting</h4>
+ <p class="sub">A k-nearest-neighbour classifier predicts the majority species among the k closest training birds. Small k follows every bird; large k averages over half the colony. Data: Palmer penguins, 249 training and 84 test birds, the same split as the code below.</p>
+ <p class="try"><b>Try</b> k = 1: every training bird is its own neighbour, so training error is zero and islands appear around single birds. Then push k past 100 and watch the Chinstrap region vanish. The lower chart shows where the two error curves part.</p>
+</section>
+
+<p>The pattern in the lower chart recurs in every unit: as flexibility grows, training error keeps falling while test error falls, flattens and rises again. Each model family has its own dial for flexibility, and tuning is the search for the bottom of the test curve without using the test set to find it.</p>
+
+<h3>The workflow, and which data each step may touch</h3>
+<figure class="fig dia">
+<svg viewBox="0 0 982 214" role="img" aria-label="Six workflow steps from framing to monitoring, each connected to the only part of the data it is allowed to use">
+ <defs><marker id="ar1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="currentColor"/></marker></defs>
+ <g fill="none" stroke="currentColor" stroke-width="1.5">
+  <rect x="8" y="34" width="146" height="60" rx="6"/><rect x="172" y="34" width="146" height="60" rx="6"/><rect x="336" y="34" width="146" height="60" rx="6"/><rect x="500" y="34" width="146" height="60" rx="6"/><rect x="664" y="34" width="146" height="60" rx="6"/><rect x="828" y="34" width="146" height="60" rx="6"/>
+  <path d="M154 64h17M318 64h17M482 64h17M646 64h17M810 64h17" marker-end="url(#ar1)"/>
+  <path d="M573 34C560 6 422 6 409 33" marker-end="url(#ar1)"/>
+  <path d="M245 94v46M409 94v46M573 94v46M737 94v46M901 94v46" stroke-dasharray="3 4"/>
+  <rect x="172" y="140" width="310" height="30" rx="4"/><rect x="500" y="140" width="146" height="30" rx="4"/><rect x="828" y="140" width="146" height="30" rx="4" stroke-dasharray="5 4"/>
+ </g>
+ <rect x="664" y="140" width="146" height="30" rx="4" fill="var(--hi)" stroke="currentColor" stroke-width="1.5"/>
+ <g text-anchor="middle" class="b">
+  <text x="81" y="60">1 Frame</text><text x="245" y="60">2 Prepare</text><text x="409" y="60">3 Fit candidates</text><text x="573" y="60">4 Compare, tune</text><text x="737" y="60">5 Final check</text><text x="901" y="60">6 Deploy, monitor</text>
+ </g>
+ <g text-anchor="middle" class="m">
+  <text x="81" y="79">target, metric, baseline</text><text x="245" y="79">fitted on training only</text><text x="409" y="79">parameters</text><text x="573" y="79">hyperparameters</text><text x="737" y="79">once</text><text x="901" y="79">watch for drift</text>
+  <text x="491" y="12">repeat</text><text x="81" y="160">no data yet</text>
+ </g>
+ <g text-anchor="middle"><text x="327" y="160">training data</text><text x="573" y="160">validation data</text><text x="737" y="160" class="b" style="fill:var(--hiink)">test data</text><text x="901" y="160">new data</text></g>
+ <text x="172" y="196" class="m">Cross-validation (unit 6) rotates the validation role through the training data. The test data stays out of the loop.</text>
+</svg>
+<figcaption><b>Each step is tied to one part of the data.</b> Steps 3 and 4 repeat many times, which is why they need their own validation data. The test data is touched once, after every choice has been made.</figcaption>
+</figure>
+<p>Two rules follow from the picture. First, everything that is fitted, including scalers, imputers and feature selection, is fitted on training data only (unit 2). Second, the test set is used once. Each time you look at a test score and then change the model, a little information about the test set flows into your choices, and the score stops being an estimate of the future.</p>
+
+<h3>Baselines, and the noise in a single split</h3>
+<p>A score means little alone. In the penguin data the most frequent species is Adelie, so a model that always answers Adelie is right on 44% of the test birds. For regression the baseline is the mean or median of the training target; for a forecast it is the last observed value (unit 18). A model has earned its complexity when it beats the baseline by more than the noise of the estimate, and that noise is larger than most people expect.</p>
+
+<section class="lab" data-lab="resplit">
+ <h4>The same model, three hundred different test sets</h4>
+ <p class="sub">Each run reshuffles the 333 birds into a training and a test part, refits k-NN, and records the test accuracy. Nothing about the model changes; only the luck of the split. Data: Palmer penguins.</p>
+ <p class="try"><b>Try</b> a 10% test set: 33 birds, so each error moves the score by three points and the histogram spreads out. Then compare k = 7 with k = 1 and ask whether their distributions are far enough apart that one split could tell them apart.</p>
+</section>
+
+<div data-code="setup"></div>
+<div data-code="split"></div>
+<div data-code="fit"></div>
+<div data-code="resplit"></div>
+<p>The last output is the reason unit 6 exists. With 84 test birds, the same model scores anywhere between 90.5% and 100% depending on the split. A difference of one or two points between two models, measured on one split, is not evidence.</p>
+
+<section class="apply">
+ <h3>Apply it: three questions before any modelling</h3>
+ <ul>
+  <li><b>What is one row, and what exactly is the target?</b> For churn, a row can be a customer on a snapshot date and the target “cancelled within the following 60 days”. Change the window and you have a different problem with a different model.</li>
+  <li><b>What is known at prediction time?</b> Every feature must exist at the moment the prediction is made. A count of complaints during the cancellation month is not available in advance; a model trained on it looks brilliant and fails in use.</li>
+  <li><b>What does each kind of error cost?</b> Missing a malignant tumour and raising a false alarm are not equally bad. The answer decides the metric (unit 5) and the decision threshold (unit 14), and it should be settled before the first model is fitted.</li>
+  <li><b>What is the baseline?</b> Last year's value, the current business rule, or the majority class. If a gradient-boosted model beats “same as last month” by half a percent, the honest conclusion may be to ship the rule.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://hastie.su.domains/ElemStatLearn/">Hastie, Tibshirani and Friedman, <i>The Elements of Statistical Learning</i></a>, chapters 2 and 7: the formal version of this unit, free as a PDF.</li>
+ <li><a href="https://www.statlearning.com/">James, Witten, Hastie, Tibshirani and Taylor, <i>An Introduction to Statistical Learning with Applications in Python</i></a>, chapter 2: the same ideas with less mathematics.</li>
+ <li><a href="https://developers.google.com/machine-learning/guides/rules-of-ml">Zinkevich, <i>Rules of Machine Learning</i></a>: practical advice on baselines, metrics and pipelines from production systems.</li>
+</ul>

@@ -1,0 +1,87 @@
+<p class="lede">Every model family has a dial for flexibility. Turn it up and the model follows the training data more closely; past some point it follows the noise. Regularisation is a second dial that pulls the other way, and it is the most reused idea in machine learning.</p>
+<ul class="goals">
+ <li>Split expected error into bias, variance and noise, and say which one a change affects</li>
+ <li>Explain what ridge and lasso penalties do to coefficients, and why lasso sets some to zero</li>
+ <li>Choose a penalty strength by cross-validation, including the one-standard-error rule</li>
+</ul>
+
+<h3>Flexibility has a price</h3>
+<p>A linear model becomes flexible when you give it powers of a feature: t, t², t³ and so on. A polynomial of degree 15 can bend through almost any thirty points. Whether those bends mean anything is a separate question, and the test data answers it.</p>
+
+<section class="lab" data-lab="poly">
+ <h4>Polynomial degree against thirty training days</h4>
+ <p class="sub">Daily bike rentals against temperature. The model is fitted to 30 days (blue) and tested on the other 336 days of 2012 (grey). The first sample is the one used in the code below; it always contains the coldest and the hottest day, so no curve has to extrapolate. Data: Capital Bikeshare, Washington DC.</p>
+ <p class="try"><b>Try</b> degree 1, 3 and 12 without a penalty. Then stay at degree 12 and raise the penalty: the curve calms down and the test error drops below that of every unpenalised degree. Draw new samples to see which curves change most.</p>
+</section>
+
+<h3>Bias, variance and noise</h3>
+<p>Imagine repeating the experiment with a fresh training sample each time. At any input x, the predictions f̂(x) scatter around their average. The expected squared error of a prediction splits into three parts.</p>
+<pre class="f">E[(y − f̂(x))²]  =  (E f̂(x) − f(x))²  +  Var f̂(x)  +  σ²
+                        bias²              variance     noise</pre>
+<p><b>Bias</b> is the error of the average fit: the model family cannot express the true relationship f. <b>Variance</b> is how much the fit changes from sample to sample. <b>Noise</b> is the part of y that no function of x can predict; no model removes it. Flexibility lowers bias and raises variance, and the best model sits where their sum is smallest.</p>
+
+<section class="lab" data-lab="bv">
+ <h4>Forty training samples, forty fits</h4>
+ <p class="sub">Each thin line is the same model fitted to a different sample of 30 days. Their average is the orange line. The dashed reference is a degree-5 fit to all 366 days and stands in for the unknown truth; noise is the scatter of the days around it. Data: Capital Bikeshare; the resampling is the experiment.</p>
+ <p class="try"><b>Try</b> degree 1: the forty lines nearly coincide (low variance) but their average misses the bend (high bias). At degree 10 the average follows the reference while the individual fits fly apart. The lower chart shows both effects and their sum for every degree.</p>
+</section>
+
+<table class="t">
+ <tr><th>Change</th><th>Bias</th><th>Variance</th></tr>
+ <tr><td>More flexible model</td><td>falls</td><td>rises</td></tr>
+ <tr><td>Stronger regularisation</td><td>rises</td><td>falls</td></tr>
+ <tr><td>More training rows</td><td>unchanged</td><td>falls</td></tr>
+ <tr><td>Averaging many models (bagging, unit 11)</td><td>unchanged</td><td>falls</td></tr>
+ <tr><td>Adding models that fix earlier errors (boosting, unit 12)</td><td>falls</td><td>rises slowly</td></tr>
+</table>
+
+<h3>Ridge and lasso: a budget for the coefficients</h3>
+<p>Wild fits have large coefficients of alternating sign. Regularisation adds the size of the coefficients to the loss, so a large coefficient has to pay for itself with a real reduction in error.</p>
+<pre class="f">ridge        minimise  Σ<sub>i</sub> (y<sub>i</sub> − b − w·x<sub>i</sub>)²  +  α Σ<sub>j</sub> w<sub>j</sub>²          shrinks all coefficients smoothly
+lasso        minimise  (1/2n) Σ<sub>i</sub> (y<sub>i</sub> − b − w·x<sub>i</sub>)²  +  α Σ<sub>j</sub> |w<sub>j</sub>|     sets some coefficients exactly to zero
+elastic net  both penalties, mixed by l1_ratio</pre>
+<p>The penalty treats all coefficients alike, so the features must be standardised first; the intercept is not penalised. Ridge spreads weight across correlated features and never removes one. Lasso performs feature selection, but among correlated features it keeps one more or less arbitrarily. Elastic net is the compromise when features come in correlated groups.</p>
+
+<figure data-fig="geom"><figcaption><b>Why lasso produces zeros.</b> The ellipses are contours of equal training error around the least-squares solution. The penalised solution is the first point where a contour touches the blue budget region. The round ridge region is touched somewhere on its curve, with both coefficients non-zero. The lasso region has corners on the axes, and a contour usually hits a corner first, where one coefficient is exactly zero.</figcaption></figure>
+
+<section class="lab" data-lab="paths">
+ <h4>Coefficient paths and the cross-validation curve</h4>
+ <p class="sub">Ten standardised features predicting diabetes progression. The upper chart follows every coefficient as the penalty grows; the lower chart shows the 10-fold cross-validated error with a band of one standard error. Data: diabetes study, 442 patients; computed with scikit-learn.</p>
+ <p class="try"><b>Try</b> lasso and move the penalty to the right: coefficients reach zero one after another until only BMI and s5 are left. Compare the two marked penalties. The error at the one-standard-error choice lies inside the band of the minimum, with three fewer features.</p>
+</section>
+
+<p>On this dataset the penalties do not improve accuracy: in the code below least squares, ridge, lasso and elastic net all reach a 10-fold R² of about 0.46. With 442 patients and ten features there is little variance to remove. What lasso buys here is a shorter model: seven or eight features at the cross-validated minimum (the count depends on the folds, because the curve is flat there) and five under the one-standard-error rule. The picture changes when features outnumber what the data can support, as with the degree-15 polynomial, where the penalty cuts the test RMSE from 12,156 to 1,129.</p>
+
+<h3>Tune it</h3>
+<table class="t">
+ <tr><th>Setting</th><th>What it does</th><th>How to search</th></tr>
+ <tr><td><code>alpha</code></td><td>Penalty strength. Larger means smaller coefficients and a simpler model.</td><td>Logarithmic grid over four to six decades, chosen by cross-validation: <code>RidgeCV</code>, <code>LassoCV</code>.</td></tr>
+ <tr><td><code>l1_ratio</code></td><td>Elastic-net mix: 1 is lasso, 0 is ridge.</td><td>A few values such as 0.2, 0.5, 0.8: <code>ElasticNetCV</code>.</td></tr>
+ <tr><td>One-standard-error rule</td><td>Take the largest penalty whose CV error is within one standard error of the minimum.</td><td>From the stored CV path; gives the simplest model that is not measurably worse.</td></tr>
+ <tr><td>Scaling</td><td>Makes the penalty fair across features.</td><td><code>StandardScaler</code> inside the pipeline, always.</td></tr>
+</table>
+<div class="note"><p><b>Naming.</b> scikit-learn calls the penalty strength <code>alpha</code> in Ridge and Lasso, but uses <code>C = 1/α</code> in LogisticRegression and the SVMs. A large <code>C</code> means a weak penalty.</p></div>
+
+<div data-code="setup"></div>
+<div data-code="degree"></div>
+<div data-code="ridge"></div>
+<div data-code="cvpath"></div>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>Many candidate features, few rows.</b> Gene-expression panels, text n-grams, or hundreds of dummy columns from high-cardinality categories. Lasso or elastic net gives a sparse model. Before telling anyone that a selected feature matters, refit on bootstrap samples and check that it is selected most of the time.</li>
+  <li><b>Correlated drivers.</b> Marketing channels that move together, or laboratory values such as s1 and s2. Least squares gives unstable coefficients with flipping signs; ridge shares the credit and keeps the signs stable.</li>
+  <li><b>The same dial exists in every model.</b> Weight decay in networks (unit 19), the learning rate in boosting (unit 12), <code>C</code> in SVMs (unit 9), minimum leaf size in trees (unit 10). When a model overfits, find its regularisation setting before collecting more features.</li>
+  <li><b>Use the learning curve to decide what to buy.</b> If a model is variance-limited, more rows help. If it is bias-limited, more rows change nothing and better features or a more flexible family are needed. Unit 6 shows how to tell.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://hastie.su.domains/ElemStatLearn/">Hastie, Tibshirani and Friedman</a>, sections 3.4 (shrinkage methods) and 7.3 (the bias–variance decomposition).</li>
+ <li><a href="https://doi.org/10.1111/j.2517-6161.1996.tb02080.x">Tibshirani (1996), <i>Regression shrinkage and selection via the lasso</i></a>, and <a href="https://doi.org/10.1111/j.1467-9868.2005.00503.x">Zou and Hastie (2005), <i>Regularization and variable selection via the elastic net</i></a>.</li>
+ <li><a href="https://doi.org/10.1073/pnas.1903070116">Belkin, Hsu, Ma and Mandal (2019), <i>Reconciling modern machine-learning practice and the classical bias–variance trade-off</i></a>: why very large models can generalise again beyond the interpolation point (double descent).</li>
+</ul>

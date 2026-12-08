@@ -1,0 +1,73 @@
+<p class="lede">A support vector machine looks for the boundary that keeps the two classes as far apart as possible. Only the training points closest to the boundary matter, and a kernel lets the same idea draw curved boundaries.</p>
+<ul class="goals">
+ <li>Explain margin, support vectors and the role of C in a soft-margin classifier</li>
+ <li>Describe what an RBF kernel does and how γ controls the reach of each support vector</li>
+ <li>Tune C and γ together and recognise the under- and overfitting corners of the grid</li>
+</ul>
+
+<h3>The widest street between two classes</h3>
+<p>Many lines separate two clouds of points. The SVM chooses the one with the widest empty strip, the <b>margin</b>, on either side. Real classes overlap, so the soft-margin version lets points enter the strip or cross it and charges for every violation.</p>
+<pre class="f">minimise   ½‖w‖²  +  C Σ<sub>i</sub> max(0, 1 − y<sub>i</sub>(w·x<sub>i</sub> + b))        with y<sub>i</sub> ∈ {−1, +1}
+          wide margin        hinge loss: zero outside the margin, linear in the violation</pre>
+<p>The margin is 2/‖w‖ wide, so a small ‖w‖ means a wide margin. C is the exchange rate between the two terms: a small C accepts many violations for a wide margin, a large C narrows the margin to get more training points right. The solution depends only on the points on or inside the margin, the <b>support vectors</b>. Delete any other training point and the boundary does not move.</p>
+
+<section class="lab" data-lab="svm">
+ <h4>Margin, support vectors and the kernel</h4>
+ <p class="sub">An SVM on two measurements of 426 training tumours. The pale band is the margin, ringed points are support vectors. Start with the linear kernel, then switch to RBF. Data: Wisconsin breast-cancer diagnostics; features standardised before fitting; solved in your browser.</p>
+ <p class="try"><b>Try</b> the linear kernel with C = 0.01 and C = 100: the band narrows from 2.2 to 0.55 standard deviations and the support vectors drop from 182 to 58. Then choose RBF and raise γ step by step: the boundary bends, then breaks into islands around single tumours while the test accuracy falls.</p>
+</section>
+
+<h3>Kernels: curved boundaries without new features</h3>
+<p>The fitted classifier can be written entirely in terms of similarities between the new point and the support vectors.</p>
+<pre class="f">f(x) = Σ<sub>i ∈ SV</sub> α<sub>i</sub> y<sub>i</sub> K(x<sub>i</sub>, x) + b          RBF kernel   K(a, b) = exp(−γ ‖a − b‖²)</pre>
+<p>With the linear kernel K(a, b) = a·b this is the straight boundary from above. Replace it with the RBF kernel and each support vector casts a vote that fades with distance; the sign of the weighted sum decides. γ sets how fast the vote fades. A small γ gives every support vector a long reach and a smooth, almost linear boundary. A large γ lets each one speak only for its immediate surroundings, and the boundary wraps around individual points.</p>
+
+<h3>C and γ have to be tuned together</h3>
+<section class="lab" data-lab="grid">
+ <h4>The tuning landscape of an RBF SVM</h4>
+ <p class="sub">Five-fold cross-validated accuracy for 143 combinations of C and γ on all thirty features. Click a cell to see what the model at that setting looks like. Data: Wisconsin breast-cancer diagnostics, 426 training tumours; computed with scikit-learn.</p>
+ <p class="try"><b>Try</b> the top-right corner, the bottom-left corner, and the band of high accuracy that runs diagonally between them. Good settings form a ridge: a smaller γ needs a larger C. The right-hand columns sit at 62.7%, the share of benign tumours, because every training point has become its own island.</p>
+</section>
+<p>This shape explains two habits. Search C and γ on <b>logarithmic</b> grids, because the ridge runs diagonally across decades. And search them <b>jointly</b>: tuning C at a fixed γ and then γ at that C can stop on the flank of the ridge. Unit 13 uses a landscape like this one to compare search strategies.</p>
+
+<h3>What an SVM does not give you</h3>
+<ul>
+ <li><b>Probabilities.</b> The output is a signed distance to the boundary in margin units. <code>SVC(probability=True)</code> fits an extra calibration model by internal cross-validation; it is slower and belongs to the topic of unit 14.</li>
+ <li><b>Scale invariance.</b> The kernel is built on distances. On the unscaled features the RBF SVM scores 90.8% in the code below, against 97.0% after standardising.</li>
+ <li><b>Speed on large data.</b> Training a kernel SVM costs between n² and n³ operations. It is practical for thousands to tens of thousands of rows. For large linear problems use <code>LinearSVC</code> or stochastic gradient descent with the hinge loss.</li>
+</ul>
+
+<h3>Tune it</h3>
+<table class="t">
+ <tr><th>Setting</th><th>What it does</th><th>How to search</th></tr>
+ <tr><td><code>C</code></td><td>Price of a margin violation. Large C: narrow margin, low bias, high variance.</td><td>Log grid from 0.01 to 1,000.</td></tr>
+ <tr><td><code>gamma</code></td><td>Reach of each support vector under the RBF kernel. Large γ: wiggly boundary.</td><td>Log grid around the default <code>"scale"</code> = 1 / (features × variance), for example 10⁻⁴ to 1.</td></tr>
+ <tr><td><code>kernel</code></td><td>Linear for many features or sparse text; RBF for a few features with a curved boundary.</td><td>Try linear first when features outnumber a few hundred.</td></tr>
+ <tr><td><code>class_weight</code></td><td>A separate C per class, for imbalanced data.</td><td><code>"balanced"</code>; unit 14.</td></tr>
+</table>
+
+<div data-code="setup"></div>
+<div data-code="two"></div>
+<div data-code="scale"></div>
+<div data-code="grid"></div>
+<div data-code="score"></div>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>High-dimensional sparse data.</b> Bag-of-words text, fingerprints of molecules, one-hot encoded categories. A linear SVM is a strong and fast baseline there, because with many features the classes are often nearly separable by a hyperplane.</li>
+  <li><b>Small datasets with a curved boundary.</b> A few hundred to a few thousand rows from assays or sensors. A tuned RBF SVM is competitive with boosted trees at that size and has only two settings to tune.</li>
+  <li><b>Frozen embeddings plus a linear classifier.</b> Features from a pretrained network with a linear SVM or logistic regression on top are the “linear probe” of unit 20.</li>
+  <li><b>Novelty detection.</b> A one-class SVM learns the boundary of normal data and flags what falls outside, for example unusual batches in process data.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://www.csie.ntu.edu.tw/~cjlin/papers/guide/guide.pdf">Hsu, Chang and Lin, <i>A practical guide to support vector classification</i></a>: scaling, kernels and grid search from the authors of LIBSVM.</li>
+ <li><a href="https://doi.org/10.1007/BF00994018">Cortes and Vapnik (1995), <i>Support-vector networks</i></a>: the soft-margin formulation.</li>
+ <li><a href="https://hastie.su.domains/ElemStatLearn/">Hastie, Tibshirani and Friedman</a>, chapter 12: SVMs as regularised hinge-loss models, and kernels.</li>
+ <li><a href="https://scikit-learn.org/stable/modules/svm.html">scikit-learn user guide, <i>Support vector machines</i></a>.</li>
+</ul>

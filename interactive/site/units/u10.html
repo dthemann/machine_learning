@@ -1,0 +1,77 @@
+<p class="lede">A decision tree asks a sequence of yes/no questions about single features. It needs no scaling, handles mixed data, and its small versions can be read like a flowchart. Its weakness, instability, is the reason the next two units exist.</p>
+<ul class="goals">
+ <li>Explain how a tree chooses a split with Gini impurity or entropy</li>
+ <li>Control tree size with depth, leaf size and cost-complexity pruning</li>
+ <li>Name what trees do well and where a single tree fails</li>
+</ul>
+
+<h3>One question at a time</h3>
+<p>A tree divides the feature space into boxes. It starts with all training rows in one node, searches every feature and every threshold for the split that makes the two child nodes as pure as possible, and repeats the search inside each child. A new row is passed down the questions until it reaches a leaf; the prediction is the majority class of the training rows in that leaf, or their mean for regression.</p>
+<pre class="f">Gini impurity   G = 1 − Σ<sub>k</sub> p<sub>k</sub>²          entropy   H = − Σ<sub>k</sub> p<sub>k</sub> log<sub>2</sub> p<sub>k</sub>
+
+gain of a split = impurity(parent) − (n<sub>left</sub>/n)·impurity(left) − (n<sub>right</sub>/n)·impurity(right)</pre>
+<p>p<sub>k</sub> is the share of class k in the node. Both measures are zero for a pure node and largest when the classes are evenly mixed. The tree takes the split with the largest gain, and it is <b>greedy</b>: it never reconsiders an earlier split. For regression the impurity is the variance of the target in the node.</p>
+
+<section class="lab" data-lab="split">
+ <h4>Find the best first question</h4>
+ <p class="sub">Each dot is a training penguin, placed by the chosen measurement. Move the threshold: birds to its left go to one child node, birds to its right to the other. The lower chart shows the gain for every possible threshold. Data: Palmer penguins, 249 training birds.</p>
+ <p class="try"><b>Try</b> each of the four measurements and note the best gain each can offer. Flipper length wins: one cut at about 207 mm separates nearly all Gentoo penguins from the rest. That is the root of the tree in the code below.</p>
+</section>
+
+<h3>Growing, stopping and pruning</h3>
+<p>Left alone, a tree keeps splitting until every leaf is pure, which means it has memorised the training set. On the telco churn data an unrestricted tree has 1,054 leaves, classifies 99.7% of the training customers correctly, and scores 72.5% in cross-validation, below the 73.5% you get by always predicting “stays”. There are two ways to stop this. <b>Pre-pruning</b> limits growth: a maximum depth, a minimum number of rows per leaf. <b>Cost-complexity pruning</b> grows the full tree and then removes the branches that do not pay for themselves.</p>
+<pre class="f">minimise   training error of the tree  +  α · number of leaves        (α = ccp_alpha)</pre>
+
+<section class="lab" data-lab="grow">
+ <h4>Grow a tree and watch the map and the diagram together</h4>
+ <p class="sub">A tree on bill length and depth. Every split in the diagram is one straight cut in the map. Node colour shows the majority species. Data: Palmer penguins, 249 training and 84 test birds.</p>
+ <p class="try"><b>Try</b> depth 2, then depth 8 with a minimum leaf size of 1: thin slivers appear around single birds and the test accuracy drops. Raise the minimum leaf size to 10 and they disappear. Then press “Resample” a few times at depth 4: the same algorithm on slightly different birds draws a visibly different map.</p>
+</section>
+
+<figure data-fig="prune"><figcaption><b>Tree size against accuracy on the telco churn data.</b> Each point is a subtree from the cost-complexity pruning path. Training accuracy climbs towards 100% with more leaves. Cross-validated accuracy peaks at a few dozen leaves and then falls below the majority rate. Computed with scikit-learn on 5,282 training customers.</figcaption></figure>
+
+<h3>Strengths and weaknesses</h3>
+<table class="t">
+ <tr><th>Strength</th><th>Weakness</th></tr>
+ <tr><td>No scaling or transformation needed; splits depend only on the order of values.</td><td>High variance: a small change in the data can change the root split and everything below it.</td></tr>
+ <tr><td>Finds interactions on its own: a split below another split is an interaction.</td><td>Boundaries are axis-parallel steps; a diagonal boundary needs many splits.</td></tr>
+ <tr><td>Handles numeric and categorical features and, in some implementations, missing values.</td><td>Regression trees predict a constant per leaf and cannot extrapolate beyond the training range.</td></tr>
+ <tr><td>Small trees are readable rules.</td><td>Readable trees are rarely the most accurate models.</td></tr>
+</table>
+
+<h3>Tune it</h3>
+<table class="t">
+ <tr><th>Setting</th><th>What it does</th><th>How to search</th></tr>
+ <tr><td><code>max_depth</code></td><td>Limits the number of questions on any path.</td><td>2 to about 12.</td></tr>
+ <tr><td><code>min_samples_leaf</code></td><td>Smallest allowed leaf. The most direct guard against memorising single rows.</td><td>1, 5, 20, 50, or 0.5% to 5% of the rows.</td></tr>
+ <tr><td><code>max_leaf_nodes</code></td><td>Grows best-first up to a fixed number of leaves.</td><td>8 to a few hundred.</td></tr>
+ <tr><td><code>ccp_alpha</code></td><td>Price per leaf for pruning after growth.</td><td>Candidates from <code>cost_complexity_pruning_path</code>, chosen by cross-validation.</td></tr>
+ <tr><td><code>criterion</code></td><td>Gini or entropy; they rarely disagree on the split.</td><td>Leave at the default.</td></tr>
+</table>
+<p>These settings overlap. Tune one or two of them, usually <code>min_samples_leaf</code> together with either depth or <code>ccp_alpha</code>.</p>
+
+<div data-code="setup"></div>
+<div data-code="rules"></div>
+<div data-code="depth"></div>
+<div data-code="prune"></div>
+<div data-code="unstable"></div>
+<p>The last output is the central fact about single trees. Three resamples of the same customers, and the root question changes in one of them. Everything below the root is then a different tree. Unit 11 turns this instability into an advantage by averaging many such trees.</p>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>Rules that people will execute.</b> A pruned tree with a handful of leaves can be printed, discussed and applied by hand: which customers get a retention call, which samples go to a second test. Accept a few points of accuracy for a rule everyone understands.</li>
+  <li><b>A first look at a new dataset.</b> A depth-3 tree shows within seconds which features carry signal and whether they interact. For churn it names tenure and fibre-optic service at once.</li>
+  <li><b>Segmenting for different treatments.</b> The leaves are segments defined by a few conditions, each with its own rate of the outcome.</li>
+  <li><b>Building blocks.</b> Random forests and gradient boosting are made of trees, and their settings are tree settings. Understanding one tree is most of understanding both.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://hastie.su.domains/ElemStatLearn/">Hastie, Tibshirani and Friedman</a>, section 9.2: tree-based methods and cost-complexity pruning.</li>
+ <li><a href="https://scikit-learn.org/stable/modules/tree.html">scikit-learn user guide, <i>Decision trees</i></a>: the algorithm as implemented, with practical tips.</li>
+ <li>Breiman, Friedman, Olshen and Stone (1984), <i>Classification and Regression Trees</i>: the book that defined CART.</li>
+</ul>

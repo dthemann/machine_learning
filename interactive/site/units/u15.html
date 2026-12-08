@@ -1,0 +1,82 @@
+<p class="lede">An accurate model that nobody understands is hard to trust, debug or defend. Three tools answer three different questions about a fitted model: which features it relies on, how its prediction changes with one feature, and why it gave this prediction for this row. Each has a failure mode worth knowing before you show its output to anyone.</p>
+<ul class="goals">
+ <li>Use permutation importance, and know what dependent features do to it</li>
+ <li>Read partial-dependence and ICE curves, including where they extrapolate</li>
+ <li>Explain a single prediction with SHAP values and check that they add up</li>
+</ul>
+
+<h3>Explaining the model is not explaining the world</h3>
+<p>Every method in this unit describes how a <b>fitted model</b> turns inputs into outputs. If the model has learned a correlation that is not causal, the explanation will faithfully report that correlation. “Customers on month-to-month contracts have a higher predicted churn” is a statement about the model. “Moving a customer to a two-year contract will stop them leaving” is a causal claim that needs an experiment. Keep the two apart, and explain only models that validate well: a precise explanation of a poor model is of no use.</p>
+
+<h3>Which features does the model rely on?</h3>
+<p>Permutation importance (unit 11) shuffles one column of held-out data and records how much the error rises. It assumes that a shuffled column still yields plausible rows. With dependent features that assumption fails.</p>
+<figure data-fig="perm"><figcaption><b>Rise in test RMSE (thousand dollars) when columns of the California housing data are shuffled.</b> Shuffled alone, longitude and latitude look like the two most important features. Shuffled together, as one location, they cost 41: less than either alone, and less than median income. Boosted model with a test RMSE of 44.5; mean of ten shuffles.</figcaption></figure>
+<p>The explanation is geographic. Shuffling only the longitude can pair a San Francisco latitude with a Los Angeles longitude, a point near the Nevada border. The reverse pairing lies in the Pacific. The model has never seen such rows and its predictions there are arbitrary, so the error explodes. That measures how badly the model extrapolates, not how much it needs the feature. Shuffling the pair together moves each district to another real location, which is the question you meant to ask. The four size columns behave the same way: together they cost 12, less than total rooms alone. <b>Permute dependent features as a group.</b></p>
+
+<h3>How does the prediction change with one feature?</h3>
+<p>A <b>partial-dependence</b> curve answers this on average: set the feature to a value v for every row, predict, and average. Repeating this for a grid of values gives the curve. An <b>ICE</b> curve (individual conditional expectation) does the same for a single row. The partial-dependence curve is the average of all ICE curves.</p>
+<pre class="f">PD<sub>j</sub>(v) = (1/n) Σ<sub>i</sub> f( x<sub>i</sub> with feature j set to v )          ICE<sub>i,j</sub>(v) = f( x<sub>i</sub> with feature j set to v )</pre>
+<p>If all ICE curves have the same shape, the feature acts additively and the average tells the whole story. If they fan out or cross, the effect of the feature depends on other features: an interaction that the average hides.</p>
+
+<section class="lab" data-lab="pdp">
+ <h4>One feature at a time, forty districts</h4>
+ <p class="sub">Thin lines are ICE curves for 40 test districts, coloured by whether the district is inland; the thick line is the partial dependence over all test districts. Ticks on the axis mark the deciles of the feature, so you can see where the data are. Data: California housing; boosted model; computed with scikit-learn.</p>
+ <p class="try"><b>Try</b> median income: all 40 curves rise and run nearly parallel, with coastal districts 60 to 70 thousand dollars above inland ones. The average is a fair summary. Tick “centre the curves” to compare shapes alone. Choose housing median age: the average barely moves, while single districts go up or down by far more. Then choose latitude: the average falls from 373 to 161 going north, and 15 of the 40 districts lose more than 100 thousand dollars in a single step, each at a different latitude. Much of that curve is extrapolation. At latitude 33 there are only the districts around San Diego; a Bay Area district moved there lies in the ocean.</p>
+</section>
+
+<figure data-fig="geo"><figcaption><b>Partial dependence on longitude and latitude together: the model has learned a map of California.</b> Each cell is the average prediction when 300 test districts are moved to that location. Cells without any real district are left empty. A partial-dependence plot that filled them would be showing predictions for the Pacific Ocean and for Nevada.</figcaption></figure>
+<p>The empty cells are the caveat of every partial-dependence plot. Setting one feature to a value while keeping the others creates rows that may be far from any data, and the curve there is extrapolation. The decile ticks tell you where one feature has data. They cannot tell you whether the combination with the other features exists: every latitude has districts, but not at every longitude. For strongly dependent features, plot them together as above, or use accumulated local effects (ALE) plots, which average only over rows that are actually near each value.</p>
+<div class="note"><b>Check the fast method once per model.</b> For tree ensembles scikit-learn computes average curves with a fast traversal of the trees (<code>method="recursion"</code>) unless you also ask for ICE curves. The traversal leaves out the model's base value, so its curve is shifted by a constant. It can also fail without an error. In scikit-learn 1.9.1 it returns a flat line at 22 for the income curve of this model, where the definition gives a rise from 152 to 328. The model moves its categorical column to the front internally, and the traversal then reads a neighbouring column. <code>kind="both"</code> and <code>method="brute"</code> apply the definition directly. The fourth code cell below shows the comparison.</div>
+
+<h3>Why this prediction? SHAP values</h3>
+<p>For one row, SHAP distributes the difference between its prediction and the average prediction among the features. The distribution follows the Shapley value from game theory: a feature's share is its average contribution over all orders in which the features could be revealed to the model.</p>
+<pre class="f">f(x) = base value + φ<sub>1</sub> + φ<sub>2</sub> + … + φ<sub>p</sub>          base value = average model output on the training data</pre>
+<p>The shares always add up exactly, which is what makes them usable as an explanation. For tree ensembles the <code>TreeExplainer</code> computes them exactly and fast. Two details matter in practice. The values are in the unit of the model's raw output, which for a classifier is log-odds, not probability. And among dependent features the credit is shared according to how the model happened to use them.</p>
+
+<section class="lab" data-lab="shap">
+ <h4>Forty customers, each with its own reasons</h4>
+ <p class="sub">A boosted churn model and its SHAP values for 40 test customers, ordered from lowest to highest predicted risk. Bars pushing right raise the log-odds of churn, bars pushing left lower them; they start at the base value and end at this customer's prediction. Data: telco churn; LightGBM model with a test AUC of 0.844; SHAP values computed with the shap library.</p>
+ <p class="try"><b>Try</b> the low-risk end, then the high-risk end. A two-year contract, a tenure of five years or more and a low monthly charge explain the safest customers. A month-to-month contract and a tenure of one to six months explain the riskiest. Then compare customers 20 and 21. Their probabilities are 17% and 19%, for different reasons: one has a one-year contract and a high monthly charge, the other a month-to-month contract offset by 43 months of tenure.</p>
+</section>
+
+<div class="two">
+<figure data-fig="shapglobal"><figcaption><b>Global view: mean absolute SHAP value per feature</b> over the 1,761 test customers. Contract type dominates.</figcaption></figure>
+<figure data-fig="dep"><figcaption><b>SHAP value of tenure against tenure, 600 customers.</b> The contribution falls from +0.7 in the first three months to zero after one to two years and to −0.6 at six years. Between four and five and a half years it averages −0.53 for month-to-month customers and −0.32 for customers with a contract: the model uses the two features together.</figcaption></figure>
+</div>
+
+<h3>Choose the tool by the question</h3>
+<table class="t">
+ <tr><th>Question</th><th>Tool</th><th>Watch out for</th></tr>
+ <tr><td>Which features does the model need?</td><td>Permutation importance on held-out data</td><td>Dependent features: permute them as a group.</td></tr>
+ <tr><td>What is the shape of a feature's effect?</td><td>Partial dependence with ICE curves; ALE</td><td>Regions without data; averages that hide interactions.</td></tr>
+ <tr><td>Why this prediction?</td><td>SHAP values</td><td>Units are log-odds for classifiers; credit among dependent features is shared arbitrarily.</td></tr>
+ <tr><td>What would have to change for a different outcome?</td><td>Counterfactual search</td><td>Suggested changes must be feasible and are not causal advice.</td></tr>
+ <tr><td>Does the feature cause the outcome?</td><td>None of these: an experiment or a causal design</td><td>Reading any of the above as causal.</td></tr>
+</table>
+
+<div data-code="setup"></div>
+<div data-code="perm"></div>
+<div data-code="pdp"></div>
+<div data-code="pdpfast"></div>
+<div data-code="shap"></div>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>Debugging.</b> A feature with implausibly high importance is the classic symptom of leakage (unit 2). A partial-dependence curve that jumps at a round number often points to a data-entry convention, such as a missing value coded as 0 or 999.</li>
+  <li><b>Reasons for individual decisions.</b> “Flagged mainly because of contract type and three months of tenure” is what a service agent or a reviewer can work with. Show the two or three largest SHAP contributions in plain words, not the full chart.</li>
+  <li><b>Sanity checks with domain experts.</b> Put the partial-dependence curves of the top features in front of someone who knows the business. A direction that contradicts their experience is either a finding or a flaw, and both are worth knowing before deployment.</li>
+  <li><b>Monitoring.</b> Tracking the average SHAP value per feature over time shows which inputs are driving a drift in predictions.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://christophm.github.io/interpretable-ml-book/">Molnar, <i>Interpretable Machine Learning</i></a>: the standard open reference for every method in this unit, with their limits.</li>
+ <li><a href="https://arxiv.org/abs/1705.07874">Lundberg and Lee (2017), <i>A unified approach to interpreting model predictions</i></a>, and <a href="https://arxiv.org/abs/1802.03888">Lundberg, Erion and Lee (2018), <i>Consistent individualized feature attribution for tree ensembles</i></a>.</li>
+ <li><a href="https://arxiv.org/abs/1309.6392">Goldstein, Kapelner, Bleich and Pitkin (2015), <i>Peeking inside the black box: visualizing statistical learning with plots of individual conditional expectation</i></a>.</li>
+ <li><a href="https://arxiv.org/abs/1905.03151">Hooker, Mentch and Zhou (2021), <i>Unrestricted permutation forces extrapolation</i></a>: the effect shown in the first figure.</li>
+ <li><a href="https://scikit-learn.org/stable/modules/partial_dependence.html">scikit-learn user guide, <i>Partial dependence and individual conditional expectation plots</i></a>.</li>
+</ul>

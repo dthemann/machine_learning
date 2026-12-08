@@ -1,0 +1,93 @@
+<p class="lede">When the event you care about is rare, accuracy stops meaning anything, the default threshold of 0.5 is almost always wrong, and popular remedies quietly turn probabilities into something else. This unit separates three questions that are often mixed up: how well the model ranks, where to cut, and whether the scores can be read as probabilities.</p>
+<ul class="goals">
+ <li>Judge models on rare events with precision, recall and average precision</li>
+ <li>Derive a decision threshold from the costs of the two kinds of error</li>
+ <li>Check and repair the calibration of predicted probabilities</li>
+</ul>
+
+<h3>Rare events and base rates</h3>
+<p>In the bank-marketing data 11.7% of the calls end with a subscription. A model that always answers “no” is 88.3% accurate. A logistic regression at the default threshold reaches 89.2% and finds 18% of the subscribers. Accuracy barely distinguishes the two. Average precision does: 0.415 for the model against 0.117 for a random ranking.</p>
+<p>The base rate also governs what a positive prediction is worth. Precision is not a property of the model alone. It depends on how rare the event is where the model is used.</p>
+
+<section class="lab" data-lab="prev">
+ <h4>The same test in a different population</h4>
+ <p class="sub">A classifier with fixed sensitivity and specificity, applied to 100,000 people. Move the prevalence and watch what happens to the meaning of a positive result. This lab is a calculation with Bayes' rule, not a dataset.</p>
+ <p class="try"><b>Try</b> 95% sensitivity and 95% specificity at a prevalence of 10%, then 0.1%. At one in a thousand, 4,995 healthy people are flagged along with 95 affected ones, and a positive result is right 1.9% of the time. Then raise the specificity to 99.9% and see how much more it helps than raising sensitivity.</p>
+</section>
+
+<h3>Three questions, three tools</h3>
+<table class="t">
+ <tr><th>Question</th><th>Tool</th><th>Measured by</th></tr>
+ <tr><td>Are positives ranked above negatives?</td><td>Features and model</td><td>Average precision, ROC AUC</td></tr>
+ <tr><td>Where is the cut-off?</td><td>A threshold derived from costs or capacity</td><td>Expected cost or profit; precision and recall at the threshold</td></tr>
+ <tr><td>Is a score of 0.3 a 30% chance?</td><td>Calibration</td><td>Reliability diagram, Brier score, log-loss</td></tr>
+</table>
+<p>Class weights and resampling are usually presented as answers to the first question. They are answers to the second.</p>
+
+<h3>What class weights and resampling really do</h3>
+<p><b>Class weights</b> multiply the loss of every positive row by a factor. <b>Undersampling</b> throws away negatives, <b>oversampling</b> duplicates positives, and <b>SMOTE</b> invents new positives by interpolating between neighbours. All of them make the training data look balanced, and all of them must be applied to training folds only. For a logistic regression on the bank data the code below finds:</p>
+<div class="scroll"><table class="t">
+ <tr><th>Training</th><th class="n">Average precision</th><th class="n">ROC AUC</th><th class="n">Recall at 0.5</th><th class="n">Precision at 0.5</th><th class="n">Mean predicted probability</th></tr>
+ <tr><td>Plain</td><td class="n">0.415</td><td class="n">0.769</td><td class="n">0.183</td><td class="n">0.632</td><td class="n">0.118</td></tr>
+ <tr><td>Balanced class weights</td><td class="n">0.413</td><td class="n">0.771</td><td class="n">0.635</td><td class="n">0.274</td><td class="n">0.415</td></tr>
+ <tr><td>Random undersampling</td><td class="n">0.414</td><td class="n">0.770</td><td class="n">0.639</td><td class="n">0.271</td><td class="n">0.416</td></tr>
+ <tr><td>SMOTE</td><td class="n">0.412</td><td class="n">0.767</td><td class="n">0.637</td><td class="n">0.264</td><td class="n">0.407</td></tr>
+</table></div>
+<p>The ranking metrics do not move. What moves is the meaning of 0.5: every remedy shifts all scores upward, so that the old threshold now sits at a different place on the same ranking. The average predicted probability becomes 0.41 where the true rate is 0.117. You can get the same recall from the plain model by lowering its threshold, and keep honest probabilities. Reweighting is still useful when the learner itself struggles with few positives, as trees with large minimum leaf sizes or networks trained in small batches do, but treat its output as a score that needs recalibrating.</p>
+
+<h3>The threshold comes from the costs</h3>
+<p>If a predicted probability is trustworthy, the decision rule follows from arithmetic. Acting on a case costs c and succeeds with probability p, yielding a value v. Acting pays when p·v exceeds c.</p>
+<pre class="f">act if   p  &gt;  c / v            in terms of error costs:   t* = cost(false positive) / ( cost(false positive) + cost(false negative) )</pre>
+<p>For a call that costs 5 and a subscription worth 100 the threshold is 0.05, a tenth of the default. When capacity is the constraint, for example 500 calls per week, the threshold is whatever score the 500th-ranked customer has, and the right metric is precision among the top 500.</p>
+
+<section class="lab" data-lab="cost">
+ <h4>How many customers should the campaign call?</h4>
+ <p class="sub">The 11,303 test customers are sorted by the score of a gradient-boosted model and called from the top. The curve shows the profit of calling the top x%. Set the value of a subscription and the cost of a call. Data: bank marketing; scores computed with scikit-learn.</p>
+ <p class="try"><b>Try</b> a value of 100 and a call cost of 5. The profit peaks when a little under half of the customers are called; calling everybody earns less, and the default threshold of 0.5 reaches only 4% of them. Now raise the call cost to 15: the best list shrinks to about one customer in six, and calling everybody would lose money.</p>
+</section>
+
+<h3>Calibration: can 0.3 be read as 30%?</h3>
+<p>A model is <b>calibrated</b> if, among all cases that receive a score near p, a share p turns out positive. A <b>reliability diagram</b> checks this: group the test cases by predicted probability and plot the observed share of positives in each group against the mean prediction. A calibrated model lies on the diagonal. The <b>Brier score</b>, the mean of (p − y)², summarises calibration and ranking in one number; lower is better.</p>
+<p>Miscalibration is repaired by fitting a one-dimensional map from score to probability on data the model was not trained on. <b>Sigmoid</b> (Platt) scaling has two parameters and suits small calibration sets. <b>Isotonic regression</b> fits any monotone curve and needs a thousand or more calibration cases. Both maps are monotone, so the ranking and the AUC stay the same.</p>
+
+<section class="lab" data-lab="calib">
+ <h4>Five models against the diagonal</h4>
+ <p class="sub">Reliability diagrams on the 11,303 test customers, ten groups of equal size. The calibration map is fitted on out-of-fold predictions for the training customers. Data: bank marketing; computed with scikit-learn.</p>
+ <p class="try"><b>Try</b> the boosting model with balanced class weights: its top group is told 61% and 22% of it subscribe. Naive Bayes is surer still: it gives its top group nearly 100% where 43% subscribe. Apply isotonic calibration and both return to the diagonal, with their AUC unchanged. Then calibrate the plain boosting model or the forest: they were calibrated to begin with, and the extra step does nothing useful.</p>
+</section>
+
+<h3>Tune it</h3>
+<table class="t">
+ <tr><th>Setting</th><th>What it does</th><th>Guidance</th></tr>
+ <tr><td><code>class_weight</code>, <code>scale_pos_weight</code></td><td>Reweights the loss per class; shifts all scores upward.</td><td>Use when the learner needs it; recalibrate before using the scores as probabilities.</td></tr>
+ <tr><td>Resampling</td><td>Changes the class mix of the training folds.</td><td>Inside an imbalanced-learn pipeline only. Undersampling is a cheap way to speed up very large data.</td></tr>
+ <tr><td>Decision threshold</td><td>Selects the operating point on a fixed ranking.</td><td>From costs if the probabilities are calibrated; otherwise tune on validation data with <code>TunedThresholdClassifierCV</code>.</td></tr>
+ <tr><td>Calibration method</td><td>Sigmoid or isotonic map from score to probability.</td><td>Sigmoid below about 1,000 calibration rows, isotonic above; <code>CalibratedClassifierCV</code>.</td></tr>
+ <tr><td>Selection metric</td><td>Decides what tuning optimises.</td><td>Average precision for ranking rare positives; log-loss or Brier when the probabilities are used.</td></tr>
+</table>
+
+<div data-code="setup"></div>
+<div data-code="paradox"></div>
+<div data-code="remedies"></div>
+<div data-code="cost"></div>
+<div data-code="calib"></div>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>Campaigns and outreach.</b> Rank, then contact from the top down to the point where expected value equals cost. Report the result as profit or as conversions per hundred contacts, not as accuracy.</li>
+  <li><b>Alerts with limited capacity.</b> If a team can review fifty cases a day, the threshold is set by the fiftieth score, and the number to watch is precision among those fifty.</li>
+  <li><b>Sums of probabilities.</b> Expected number of conversions, expected loss on a portfolio, expected patients on a therapy: each is a sum of predicted probabilities, and each is wrong by the same factor as the calibration. The reweighted model above would overstate conversions threefold.</li>
+  <li><b>A base rate that differs in deployment.</b> If the model was trained on a sample with 30% positives and runs where 3% are positive, its probabilities must be corrected for the new base rate, or recalibrated on recent data.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://scikit-learn.org/stable/modules/calibration.html">scikit-learn user guide, <i>Probability calibration</i></a>, and <a href="https://scikit-learn.org/stable/modules/classification_threshold.html"><i>Tuning the decision threshold for class prediction</i></a>.</li>
+ <li><a href="https://doi.org/10.1145/1102351.1102430">Niculescu-Mizil and Caruana (2005), <i>Predicting good probabilities with supervised learning</i></a>: which model families are miscalibrated, and in which direction.</li>
+ <li><a href="https://arxiv.org/abs/2201.08528">Elor and Averbuch-Elor (2022), <i>To SMOTE, or not to SMOTE?</i></a>: resampling rarely helps strong learners once the threshold is tuned.</li>
+ <li>Elkan (2001), <i>The foundations of cost-sensitive learning</i>: the derivation of the optimal threshold and its link to reweighting.</li>
+</ul>

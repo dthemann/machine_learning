@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Machine Learning Course</title>
+<meta name="claude:search" content="Interactive course on classical machine learning in twenty units. Each unit explains one model family or evaluation topic with live labs on real open datasets, Python snippets shown with their real output, tuning tables and a quiz. It looks like a technical atlas: decision maps, charts, a course index and a study plan. Also findable as ML tutorial, scikit-learn course, statistical learning explainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=JetBrains+Mono:wght@400;500;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&display=swap" rel="stylesheet">
+<style>
+/* VOICE a reference atlas for practitioners: exact, calm, every claim tied to a picture you can move
+   IDEA feature space as terrain: each model family draws a different map of the same data
+   PICTURE hero = live decision map of 333 real penguins redrawn by eight models; index = twenty plates with drawn glyphs
+   COLOUR cool paper, blue-black ink, highlighter yellow for the thing in focus; saturated colour only inside plots
+   TYPE Archivo (wide cut) for headings and controls, Source Serif 4 for reading, JetBrains Mono for code and formulas
+   LAYOUT laptop: 70ch reading column, figures and labs break out to 1180px, labs = controls left / plot right; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f3,#0d1013);--pan:light-dark(#ffffff,#191919);--ink:light-dark(#101820,#eceff2);--mute:light-dark(#56616d,#9aa3ad);--rule:light-dark(#cdd4da,#2e353c);--soft:light-dark(#e3e8ec,#23282d);--hi:light-dark(#ffd84a,#f5c400);--hiink:#17130a;
+--grid:light-dark(#e7e7e7,#303030);--axis:light-dark(#c2c2c2,#474747);--c1:light-dark(#257de0,#338ced);--c2:light-dark(#f47230,#e76624);--c3:light-dark(#00b894,#00a888);--c4:light-dark(#f2a600,#d28e05);--c5:light-dark(#ee7fac,#e24d8b);--c6:light-dark(#008a17,#0aac23);--c7:light-dark(#6a4ce2,#9887ef);--c8:light-dark(#ec4647,#eb6263);
+--ok:light-dark(#006c10,#53c556);--bad:light-dark(#b3261e,#ff7468);--codes:light-dark(#0b5fb3,#7eb6f5);--coden:light-dark(#9a4a00,#f0a55e);
+--disp:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;--text:"Source Serif 4",Georgia,"Times New Roman",serif;--mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.62 var(--text);overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2,h3,h4{margin:0;text-wrap:balance}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="bar" id="bar"></div>
+<main id="home">
+
+<style>
+.hero{padding:clamp(22px,3.5vw,48px) 0 clamp(24px,3.5vw,48px);border-bottom:1px solid var(--rule)}
+.hero .g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero h1{font:800 clamp(34px,4.5vw,58px)/1.02 var(--disp);font-stretch:118%;letter-spacing:-.025em;margin:14px 0 18px}
+.hero .lede{font-size:19px;line-height:1.5;margin:0 0 20px;max-width:34em}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 22px}
+.facts div{border-top:3px solid var(--ink);padding-top:7px}
+.facts b{display:block;font:700 clamp(22px,2.4vw,30px)/1.1 var(--disp);font-stretch:110%;white-space:nowrap}
+.facts span{font:500 13px/1.25 var(--disp);color:var(--mute)}
+.cta{display:flex;flex-wrap:wrap;gap:10px}
+.cta a{display:inline-flex;align-items:center;min-height:46px;padding:0 18px;border-radius:9px;border:1px solid var(--ink);font:650 15.5px var(--disp);text-decoration:none}
+.cta a.p{background:var(--hi);color:var(--hiink);border-color:transparent}
+.map{background:var(--pan);border:1px solid var(--rule);border-radius:14px;padding:14px 14px 12px}
+.map .mh{font:650 15px/1.3 var(--disp);margin:0 0 8px}
+.map .seg button{padding:6px 10px;min-height:34px;font-size:13.5px}
+.map .mr{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:8px 18px;align-items:center;font:400 14.5px/1.4 var(--disp);margin-top:6px}
+.map .mr div b{font:650 20px/1 var(--disp);font-variant-numeric:tabular-nums;display:block}
+.map .mr span{font-size:12.5px;color:var(--mute)}
+.map .mr p{margin:0}
+@media(max-width:900px){.hero .g{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.map .mr{grid-template-columns:auto auto}.map .mr p{grid-column:1/-1}}
+</style>
+<section class="hero" id="top">
+ <div class="wrap g">
+  <div>
+   <div class="eyebrow">Classical machine learning · twenty units · real data</div>
+   <h1>Every model draws a <span class="mark">different map</span> of the same data</h1>
+   <p class="lede">A reference course on the models behind most tabular prediction. Each unit shows how one family draws its boundary, which settings matter, how to tune them, and how to tell whether the result is any good.</p>
+   <div class="facts"><div><b>20</b><span>units in five parts</span></div><div><b id="fLabs">44</b><span>live labs</span></div><div><b id="fCode">102</b><span>code cells with real output</span></div><div><b>13 h 40</b><span>core time</span></div></div>
+   <div class="cta"><a class="p" id="resume" href="#unit-01">Start with unit 1</a><a href="#index">See all units</a></div>
+  </div>
+  <div class="map" id="heroMap">
+   <p class="mh">333 penguins, two bill measurements, eight models. Pick one and watch the map change.</p>
+  </div>
+ </div>
+</section>
+
+<style>
+.how{padding:clamp(26px,4vw,50px) 0;border-bottom:1px solid var(--rule);background:var(--pan)}
+.how h2,.sec h2{font:750 clamp(25px,2.8vw,34px)/1.1 var(--disp);font-stretch:112%;letter-spacing:-.02em;margin-bottom:6px}
+.how .hg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px;margin-top:18px}
+.how .hg div{border-top:1px solid var(--ink);padding-top:10px;font-size:15.5px;line-height:1.45}
+.how .hg b{display:block;font:650 16px/1.3 var(--disp);margin-bottom:4px}
+.how p.in{max-width:70ch;margin:0}
+@media(max-width:980px){.how .hg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.how .hg{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="how">
+ <div class="wrap">
+  <h2>How each unit works</h2>
+  <p class="in">The units build on each other but each also stands alone as a reference. Plan one sitting per unit. Quiz answers and progress are stored in this browser only.</p>
+  <div class="hg">
+   <div><b>Core text and pictures</b>The mechanism, its equation, and the problem it solves, with a figure wherever a figure says it faster.</div>
+   <div><b>Labs on real data</b>Small working models in your browser. Move a setting and watch the boundary, the error and the metric respond.</div>
+   <div><b>Tune it</b>A table of the settings that matter, what each one does, and the range worth searching.</div>
+   <div><b>Code with real output</b>Short Python snippets, each run for this course and shown with what it printed. The same code is in the companion notebooks.</div>
+   <div><b>Apply it, check yourself</b>Where the idea changes a real decision, then four questions that explain themselves.</div>
+  </div>
+ </div>
+</section>
+
+<style>
+.sec{padding:clamp(26px,4vw,52px) 0;border-bottom:1px solid var(--rule)}
+.sec>.wrap>p{max-width:70ch}
+.part{margin-top:30px}
+.part h3{display:flex;align-items:baseline;gap:12px;font:700 20px/1.2 var(--disp);font-stretch:110%;padding-bottom:8px;border-bottom:2px solid var(--ink)}
+.part h3 small{font:500 13.5px var(--disp);color:var(--mute);font-stretch:100%}
+.part h3 i{font:700 12px var(--mono);font-style:normal;background:var(--ink);color:var(--bg);padding:4px 7px;border-radius:4px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+.card{display:grid;grid-template-columns:64px minmax(0,1fr);gap:4px 14px;padding:14px;border:1px solid var(--rule);border-radius:10px;background:var(--pan);text-decoration:none;position:relative;align-content:start}
+.card:hover{border-color:var(--ink)}
+.card.soon{opacity:.55}
+.card svg{grid-row:1/3;width:64px;height:46px;color:var(--ink)}
+.card b{font:650 16.5px/1.25 var(--disp);padding-right:22px}
+.card p{margin:0;font:400 14px/1.4 var(--disp);color:var(--mute);grid-column:2}
+.card .mt{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 14px;font:500 12.5px/1.2 var(--mono);color:var(--mute);margin-top:6px;padding-top:8px;border-top:1px solid var(--rule)}
+.card .ck{position:absolute;top:12px;right:12px;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--mute)}
+.card.dn .ck{background:var(--hi);border-color:var(--ink)}.card.dn .ck::after{content:"✓";display:block;font:700 12px/16px var(--disp);text-align:center;color:var(--hiink)}
+@media(max-width:980px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.cards{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="sec" id="index">
+ <div class="wrap">
+  <h2>The twenty units</h2>
+  <p>Parts I and II are the core. Part III is where tuning and evaluation are treated on their own; read it early if that is what you came for. Parts IV and V extend to data without labels, data with a time order, and a short introduction to neural networks and fine-tuning.</p>
+  <div id="parts"></div>
+ </div>
+</section>
+
+<section class="sec" id="plan">
+ <div class="wrap">
+  <h2>Three weeks inside a six-hour budget</h2>
+  <p>Each week stays under five hours of core time, which leaves about an hour for the notebooks. The time per unit assumes you work the labs, not only read them.</p>
+  <div class="scroll"><table class="t" id="planTab"></table></div>
+ </div>
+</section>
+
+<section class="sec" id="data">
+ <div class="wrap">
+  <h2>The data</h2>
+  <p>Every chart and lab uses one of these open datasets. A few labs add simulated noise columns or simulated points to make a specific effect visible, one lab is a calculator, and two example sentences were written for a lab. Each of these says so where it appears.</p>
+  <div class="scroll"><table class="t" id="dataTab"></table></div>
+ </div>
+</section>
+
+<style>
+.notes .ng{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(18px,3vw,40px)}
+.notes h3{font:700 18.5px/1.25 var(--disp);margin-bottom:8px}
+.notes p{font-size:16px}
+@media(max-width:760px){.notes .ng{grid-template-columns:minmax(0,1fr)}}
+footer{padding:26px 0 50px;font:400 13.5px/1.5 var(--disp);color:var(--mute)}
+</style>
+<section class="sec notes" id="notes">
+ <div class="wrap">
+  <h2>What is computed where</h2>
+  <div class="ng">
+   <div><h3>Code examples</h3><p>Every snippet was executed on 8 December 2026 with Python 3.13, scikit-learn 1.9.1, pandas 3.0, LightGBM 4.7, XGBoost 3.4, Optuna 5.1, SHAP 0.54, statsmodels 0.15, umap-learn 0.6 and PyTorch 2.15. The output under each snippet is what that run printed. The companion notebooks contain the same code and the data files, so they run offline. Newer library versions can change numbers in the last digit.</p></div>
+   <div><h3>Labs</h3><p>Labs that react instantly run small models in your browser, written in JavaScript for this course and checked against scikit-learn on the same data. Where a lab explores an experiment too heavy for a browser, the results were computed beforehand with scikit-learn and the lab lets you move through them. Each lab says which data it uses.</p></div>
+  </div>
+ </div>
+</section>
+<footer><div class="wrap">Machine Learning Course · built December 2026 · progress and quiz answers are stored in this browser only.</div></footer>
+</main>
+<main id="unit" hidden></main>
+<script src="ml.js"></script>
+<script src="app.js"></script>
+<script src="home.js"></script>
+</body>
+</html>

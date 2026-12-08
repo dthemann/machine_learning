@@ -1,0 +1,96 @@
+<p class="lede">A forecast predicts the future of a series from its past. Time order changes the rules of the earlier units. Rows are no longer exchangeable, validation has to follow the calendar, and every feature must be known on the day the forecast is made. Simple baselines are also harder to beat than most people expect.</p>
+<ul class="goals">
+ <li>Split and validate in time order with a rolling-origin backtest</li>
+ <li>Build baselines and lag features from what is known on the forecast day</li>
+ <li>Judge forecasts by horizon with MAE, MASE, bias and prediction intervals</li>
+</ul>
+
+<h3>The parts of a series</h3>
+<p>Most series combine a <b>level</b> that drifts (the trend), a pattern that repeats with the calendar (<b>seasonality</b>), and a remainder. Neighbouring values resemble each other: the daily bike rentals used below correlate 0.85 with the day before. This <b>autocorrelation</b> is what makes forecasting possible, and it is what breaks random splits.</p>
+<figure data-fig="decomp"><figcaption><b>Monthly airline passengers, 1949 to 1960, split into trend, seasonal factor and remainder.</b> The decomposition is multiplicative: passengers = trend × seasonal factor × remainder. The trend rises from 127 to 475 thousand. July and August run 22 to 23% above the trend, November 20% below. The remainder stays mostly within 5% of the product of the two. Classical decomposition with statsmodels.</figcaption></figure>
+
+<h3>Baselines first</h3>
+<p>Three forecasts need no model. The <b>naive</b> forecast repeats the last value. The <b>seasonal naive</b> forecast repeats the value one season ago: the same month last year, the same weekday last week. A <b>moving average</b> repeats the mean of the last few values. A forecasting method earns its place by beating these in a backtest.</p>
+<figure data-fig="air"><figcaption><b>Two years ahead, fitted on 1949 to 1958.</b> The seasonal naive forecast repeats 1958 and misses the growth: a mean absolute percentage error (MAPE) of 15.5%. Holt-Winters exponential smoothing models level, trend and season and reaches 6.4%. Gradient boosting on a time index and the month ends at 14.8%, level with the naive forecast.</figcaption></figure>
+<p>The third line shows a limit of tree models. A tree predicts by averaging training targets, so it cannot output a value above anything it has seen. Beyond the training period it repeats the last year. The fix is to change the target: forecast a difference or a ratio to a recent level, which stays in a familiar range while the level itself grows. The bike example below does that.</p>
+<p>For a single, regular series, the classical statistical models remain the benchmark: exponential smoothing (ETS) and ARIMA, available in statsmodels and, with automatic model selection, in statsforecast. Machine learning with lag features pays off when there are many related series or informative external features.</p>
+
+<h3>Validation that respects time</h3>
+<p>A random split lets the model train on Wednesday and be tested on Tuesday. The honest procedure repeats what will happen in production: stand at a forecast <b>origin</b>, train on everything before it, forecast the next H steps, compare with what happened, and move the origin forward.</p>
+<figure class="fig dia">
+<svg viewBox="0 0 900 226" role="img" aria-label="Rolling-origin backtest: five folds, each trained on all data before its origin and tested on the following horizon">
+ <g class="m"><text x="8" y="43">fold 1</text><text x="8" y="77">fold 2</text><text x="8" y="111">fold 3</text><text x="8" y="145">fold 4</text><text x="8" y="179">fold 5</text></g>
+ <g fill="var(--c1)" opacity="0.28"><rect x="70" y="28" width="330" height="22" rx="3"/><rect x="70" y="62" width="420" height="22" rx="3"/><rect x="70" y="96" width="510" height="22" rx="3"/><rect x="70" y="130" width="600" height="22" rx="3"/><rect x="70" y="164" width="690" height="22" rx="3"/></g>
+ <g fill="var(--c2)"><rect x="402" y="28" width="88" height="22" rx="3"/><rect x="492" y="62" width="88" height="22" rx="3"/><rect x="582" y="96" width="88" height="22" rx="3"/><rect x="672" y="130" width="88" height="22" rx="3"/><rect x="762" y="164" width="88" height="22" rx="3"/></g>
+ <g fill="none" stroke="var(--rule)" stroke-width="1.2" stroke-dasharray="4 4"><rect x="492" y="28" width="358" height="22" rx="3"/><rect x="582" y="62" width="268" height="22" rx="3"/><rect x="672" y="96" width="178" height="22" rx="3"/><rect x="762" y="130" width="88" height="22" rx="3"/></g>
+ <path d="M70 206h780" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M850 206l-9-5v10z" fill="currentColor"/>
+ <g class="m"><text x="70" y="222">time</text><text x="235" y="18" text-anchor="middle">train on everything before the origin</text><text x="446" y="18" text-anchor="middle">forecast H steps</text><text x="672" y="18" text-anchor="middle">not yet known</text></g>
+</svg>
+<figcaption><b>Rolling-origin backtest with an expanding window.</b> Each fold trains on the past (blue) and is scored on the next H steps (orange). A sliding window would drop the oldest data instead of keeping everything. If the features need a few days to become available, leave a gap between training and test. scikit-learn's <code>TimeSeriesSplit</code> produces these folds.</figcaption>
+</figure>
+
+<h3>From a series to a table</h3>
+<p>A supervised model needs rows of features and a target. For forecasting, each row describes one forecast: the day it is made, the day it is for, and what was known on the day it was made.</p>
+<table class="t">
+ <tr><th>Kind of feature</th><th>Examples</th><th>Known on the forecast day?</th></tr>
+ <tr><td>Lags and rolling statistics of the target</td><td>Last value, mean of the last 7 days, value on the same weekday</td><td>Yes, if the lag is at least as long as the delay of the data.</td></tr>
+ <tr><td>Calendar of the target day</td><td>Weekday, month, holiday, working day</td><td>Yes, years ahead.</td></tr>
+ <tr><td>Planned drivers</td><td>Prices, promotions, opening hours, campaigns</td><td>Yes, as far as the plan reaches.</td></tr>
+ <tr><td>External drivers</td><td>Weather, competitor actions, the economy</td><td>No. They have to be forecast themselves, and their error carries over.</td></tr>
+</table>
+<p>The lab uses two years of daily bike rentals in Washington DC. Units 4 and 12 treated these data as a table and explained rentals by the temperature of the same day. A forecast must be made before the day arrives. One model forecasts all horizons from 1 to 28 days: each row carries the horizon h as a feature, the lags are measured on the forecast day, and the target is the ratio of the rentals h days later to the mean of the last seven days.</p>
+
+<section class="lab" data-lab="backtest" data-wide>
+ <h4>Forty-nine forecasts, one year of testing</h4>
+ <p class="sub">On 49 Sundays of 2012 each model forecasts the next 28 days, using only data up to that Sunday. The upper chart shows one such forecast against what happened. The lower chart shows the error of all 49. Data: Capital Bikeshare, Washington DC, daily rentals 2011 to 2012; forecasts computed with scikit-learn.</p>
+ <p class="try"><b>Try</b> the 7-day mean and move the forecast day through the year: a flat line is often right. Then boosting: it adds a weekly shape and little else. Then boosting with weather, and watch single days. Finally choose a Sunday in October with any model: the window contains 29 October 2012, when Hurricane Sandy closed the system.</p>
+</section>
+
+<figure data-fig="horizon"><figcaption><b>Mean absolute error by horizon, averaged over the 49 forecast days.</b> All forecasts get worse with distance. The ripple is the week: every forecast is made on a Sunday, and the shaded horizons are weekend days, which depend most on the weather. Boosting on lags and the calendar ends level with the 7-day mean: 1,004 against 1,005 rentals per day over all horizons. With the actual weather of the target day the error falls to 717.</figcaption></figure>
+<p>The verdict of the backtest is sobering and typical. With one year of history and no information about the drivers, the learned model cannot beat a moving average. What moves rentals from day to day is the weather, and a model that knows it is 29% better. That model is an upper bound: in production the weather comes from a forecast, good for a few days and close to climatology after ten. A forecast is only as good as the forecast of its drivers.</p>
+<div class="note"><b>State of the field, December 2026.</b> Pretrained forecasting models are a new kind of candidate. They are trained once on very large collections of series and forecast a new series without any fitting, in the way a language model continues a text. On public benchmarks such as <a href="https://arxiv.org/abs/2410.10393">GIFT-Eval</a> and <a href="https://arxiv.org/abs/2509.26468">fev-bench</a>, models such as <a href="https://arxiv.org/abs/2510.15821">Chronos-2</a> and TimesFM score ahead of classical statistical methods, and the leading models are close to each other. The benchmarks also echo the lesson of this unit: on tasks where covariates matter, models that ignore them lose accuracy. Treat a pretrained model as one more candidate in the same backtest, next to the baselines.</div>
+
+<h3>What a shuffled split would have claimed</h3>
+<figure data-fig="shuffle"><figcaption><b>The same forecasts scored two ways.</b> Shuffled 5-fold cross-validation mixes past and future rows. For the model without weather it is only slightly optimistic, because that model has learned little beyond the level. For the model with weather it claims 582 where the backtest measures 717: an error estimate that is 19% too low.</figcaption></figure>
+<p>The optimism of a shuffled split grows with what the model can learn from neighbouring days. Lag rows overlap: the same day appears as a target in up to 28 rows and as a lag in many more. A random split puts some of them into training and others into the test fold.</p>
+
+<h3>Measuring forecast error</h3>
+<table class="t">
+ <tr><th>Measure</th><th>Definition</th><th>Reads as</th><th>Watch out for</th></tr>
+ <tr><td>MAE</td><td>mean of |actual − forecast|</td><td>Typical miss in the units of the series.</td><td>Cannot be compared across series of different size.</td></tr>
+ <tr><td>RMSE</td><td>root of the mean squared error</td><td>Like MAE, with large misses weighted more.</td><td>One extreme day dominates.</td></tr>
+ <tr><td>MAPE</td><td>mean of |error| / actual</td><td>Relative miss, easy to communicate.</td><td>Explodes when the actual is near zero; rewards forecasting too low.</td></tr>
+ <tr><td>MASE</td><td>MAE divided by the in-sample MAE of the (seasonal) naive forecast</td><td>Below 1: better than the naive method was on the training data. Comparable across series.</td><td>The scale is a one-step error, so long horizons often exceed 1.</td></tr>
+ <tr><td>Bias</td><td>mean of (forecast − actual)</td><td>Systematic over- or under-forecasting.</td><td>Positive and negative errors cancel: read it next to the MAE.</td></tr>
+ <tr><td>Coverage</td><td>share of actual values inside the prediction interval</td><td>An 80% interval should contain 80% of them.</td><td>Check it by horizon; intervals are usually too narrow far ahead.</td></tr>
+</table>
+<p>The storm day shows why the choice matters. Four of the 1,372 forecasts in the backtest are for 29 October 2012, a day with 22 rentals. They raise the MAPE of the 7-day mean from 24% to 114%. The MAE moves from 988 to 1,005. For the airline series, Holt-Winters has a MASE of 1.01: forecasting up to two years ahead, it is as accurate as the seasonal naive method was one year ahead on the training data.</p>
+<p>A point forecast hides how wrong it can be. The band in the lab is the simplest honest interval: for each horizon, the range that contained 80% of the relative errors of the other backtest forecasts. Models can also forecast quantiles directly, for example with <code>loss="quantile"</code> in gradient boosting, and are then scored with the pinball loss.</p>
+
+<div data-code="setup"></div>
+<div data-code="airline"></div>
+<div data-code="frame"></div>
+<div data-code="backtest"></div>
+<div data-code="shuffle"></div>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>Demand and sales forecasts.</b> Start with the seasonal naive forecast and a moving average per product. With hundreds of related series, train one model across all of them on lag, calendar and price or promotion features, and compare it in a rolling-origin backtest at the horizon the business plans on.</li>
+  <li><b>Launches, tenders and stock-ups.</b> Known future events are features, not noise. Mark them in the history and in the forecast period, or the model will average them away and miss the next one.</li>
+  <li><b>Capacity and staffing.</b> Decisions usually depend on a high quantile, not on the mean. Forecast the 80% or 90% quantile and check its coverage in the backtest.</li>
+  <li><b>Monitoring.</b> An actual value outside the prediction interval is a cheap and effective alert for a data problem or a real change in the market.</li>
+  <li><b>Planning rounds.</b> Report forecast accuracy by horizon. A model that is good one month ahead and useless six months ahead needs a different conversation than its average error suggests.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://otexts.com/fpp3/">Hyndman and Athanasopoulos, <i>Forecasting: Principles and Practice</i>, 3rd edition</a>: the open standard text; chapters 5 (baselines, accuracy, cross-validation), 8 (exponential smoothing) and 9 (ARIMA).</li>
+ <li><a href="https://doi.org/10.1016/j.ijforecast.2006.03.001">Hyndman and Koehler (2006), <i>Another look at measures of forecast accuracy</i></a>: the paper that introduced MASE.</li>
+ <li><a href="https://scikit-learn.org/stable/auto_examples/applications/plot_cyclical_feature_engineering.html">scikit-learn example, <i>Time-related feature engineering</i></a>: calendar features and time-aware cross-validation on bike-sharing demand.</li>
+ <li><a href="https://doi.org/10.1016/j.ijforecast.2021.11.013">Makridakis, Spiliotis and Assimakopoulos (2022), <i>M5 accuracy competition: results, findings and conclusions</i></a>: what won on 42,840 retail series, and how strong the simple benchmarks were.</li>
+ <li><a href="https://arxiv.org/abs/2510.15821">Ansari and others (2025), <i>Chronos-2: from univariate to universal forecasting</i></a>, and <a href="https://arxiv.org/abs/2509.26468">Shchur and others (2025), <i>fev-bench: a realistic benchmark for time series forecasting</i></a>.</li>
+</ul>

@@ -1,0 +1,90 @@
+<p class="lede">Logistic regression turns a weighted sum into a probability. It is the reference classifier, and its output is the natural place to learn how a probability becomes a decision and how decisions are scored.</p>
+<ul class="goals">
+ <li>Read a logistic model: log-odds, odds ratios and the decision boundary</li>
+ <li>Compute precision, recall, specificity and F1 from a confusion matrix at a chosen threshold</li>
+ <li>Compare models with ROC and precision–recall curves, independent of any threshold</li>
+</ul>
+
+<h3>From a score to a probability</h3>
+<p>The model computes a linear score z and squeezes it through the logistic function, which maps any number to the interval between 0 and 1.</p>
+<pre class="f">z = b + w·x          p = σ(z) = 1 / (1 + e<sup>−z</sup>)          log( p / (1 − p) ) = z
+
+log-loss = −(1/n) Σ<sub>i</sub> [ y<sub>i</sub> log p<sub>i</sub> + (1 − y<sub>i</sub>) log(1 − p<sub>i</sub>) ]</pre>
+<p>The model is linear in the <b>log-odds</b>. A coefficient w means that one more unit of the feature multiplies the odds by e<sup>w</sup>, whatever the starting point. The decision boundary p = 0.5 is the set of points where z = 0: a straight line in two dimensions, a hyperplane in general.</p>
+<p>Training minimises the log-loss. It punishes confident mistakes severely: predicting p = 0.4 for a tumour that is malignant costs 0.92, predicting p = 0.01 costs 4.6. The loss is convex, so there is one optimum, found iteratively. scikit-learn's <code>LogisticRegression</code> adds an L2 penalty with C = 1 by default, so the default model is already regularised and expects scaled features.</p>
+
+<section class="lab" data-lab="sig">
+ <h4>One measurement, one S-curve</h4>
+ <p class="sub">Probability of malignancy from a single feature: the largest radius among the tumour's cell nuclei. Dots at the top are malignant tumours, dots at the bottom benign ones; vertical position within each band is jitter. Data: Wisconsin breast-cancer diagnostics, 426 training tumours.</p>
+ <p class="try"><b>Try</b> moving the radius from 14 to 18: the probability climbs from about 0.08 to 0.75, yet in the lower chart the log-odds rise by the same amount for every unit. Then lower C to 0.001: the penalty flattens the curve and the model becomes less sure of everything.</p>
+</section>
+
+<h3>The confusion matrix, and what to compute from it</h3>
+<p>A probability becomes a decision when you choose a threshold. Every tumour then falls into one of four cells, and each metric is a ratio of those cells.</p>
+<div class="scroll"><table class="t">
+ <tr><th>Metric</th><th>Formula</th><th>Question it answers</th></tr>
+ <tr><td>Accuracy</td><td>(TP + TN) / n</td><td>How often is the decision right? Misleading when one class is rare.</td></tr>
+ <tr><td>Recall, sensitivity</td><td>TP / (TP + FN)</td><td>Of the actual positives, how many did we find?</td></tr>
+ <tr><td>Precision</td><td>TP / (TP + FP)</td><td>Of the cases we flagged, how many are real? Depends on how common positives are.</td></tr>
+ <tr><td>Specificity</td><td>TN / (TN + FP)</td><td>Of the actual negatives, how many did we leave alone?</td></tr>
+ <tr><td>F1</td><td>2 · precision · recall / (precision + recall)</td><td>One number that is high only when both are high. Fβ weights recall β times more.</td></tr>
+ <tr><td>Balanced accuracy</td><td>(recall + specificity) / 2</td><td>Accuracy that gives both classes the same weight.</td></tr>
+</table></div>
+
+<section class="lab" data-lab="thr" data-wide>
+ <h4>Move the threshold and watch every metric respond</h4>
+ <p class="sub">Predicted probabilities for the 143 test tumours from the two models in the code below. Everything to the right of the threshold is called malignant. Data: Wisconsin breast-cancer diagnostics; predictions computed with scikit-learn.</p>
+ <p class="try"><b>Try</b> the two-feature model at thresholds 0.5, 0.3 and 0.1 and compare with the code output: missed cancers fall from 8 to 1 while false alarms rise from 3 to 34. Then switch to the thirty-feature model. Its two classes barely overlap, so the threshold hardly matters and its ROC curve hugs the corner.</p>
+</section>
+
+<h3>Curves: every threshold at once</h3>
+<p>The <b>ROC curve</b> plots recall against the false-positive rate for all thresholds. The area under it (AUC) has a direct meaning: the probability that a randomly chosen positive receives a higher score than a randomly chosen negative. An AUC of 0.5 is random ranking; 1.0 is perfect. The <b>precision–recall curve</b> plots precision against recall. Its baseline is the share of positives in the data, and its area is the average precision. When positives are rare, the PR curve shows problems that the ROC curve hides (unit 14).</p>
+<p>Neither curve says whether the probabilities themselves are right. Log-loss and the <b>Brier score</b>, the mean squared difference between predicted probability and outcome, do. A model can rank perfectly and still claim 99% where 70% would be honest.</p>
+<table class="t">
+ <tr><th>Question</th><th>Metric</th></tr>
+ <tr><td>How good is the ranking overall?</td><td>ROC AUC</td></tr>
+ <tr><td>How good is the top of the ranking when positives are rare?</td><td>Average precision, precision among the top k</td></tr>
+ <tr><td>Can the probabilities be taken at face value?</td><td>Log-loss, Brier score, calibration curve (unit 14)</td></tr>
+ <tr><td>How good are the decisions at my threshold?</td><td>Precision, recall, expected cost</td></tr>
+</table>
+
+<h3>More than two classes</h3>
+<p>With K classes the model computes one score per class and the softmax function turns the scores into probabilities that sum to one. The confusion matrix becomes K × K and every class gets its own precision and recall. To report one number, average them: <b>macro</b> gives every class equal weight, <b>weighted</b> weights by class size, and <b>micro</b> pools all decisions, which for single-label problems equals accuracy.</p>
+<figure data-fig="multi"><figcaption><b>Confusion matrix for three penguin species</b>, softmax regression on bill length and depth, 84 test birds. Rows are the true species. The errors sit between Adelie and Chinstrap and between Chinstrap and Gentoo; macro-averaged recall weights the small Chinstrap class as much as the others.</figcaption></figure>
+
+<h3>Tune it</h3>
+<table class="t">
+ <tr><th>Setting</th><th>What it does</th><th>How to search</th></tr>
+ <tr><td><code>C</code></td><td>Inverse penalty strength. Small C shrinks coefficients and flattens the probabilities.</td><td>Log grid from 0.001 to 1,000, scored by log-loss or AUC.</td></tr>
+ <tr><td>Penalty type</td><td>L2 by default; L1 or elastic net give sparse models (unit 4).</td><td>By purpose: prediction or selection.</td></tr>
+ <tr><td><code>class_weight</code></td><td>Makes errors on a rare class count more in the loss.</td><td><code>None</code> or <code>"balanced"</code>; unit 14.</td></tr>
+ <tr><td>Decision threshold</td><td>Not part of the fit. Converts probability into action.</td><td>On validation data, from the costs of the two errors; <code>TunedThresholdClassifierCV</code>.</td></tr>
+</table>
+<div class="note"><p><b>Tune on a smooth metric.</b> Accuracy changes only when a prediction crosses the threshold, so it is a coarse, noisy target for tuning. Log-loss and AUC use the full information in the scores.</p></div>
+
+<div data-code="setup"></div>
+<div data-code="one"></div>
+<div data-code="fit"></div>
+<div data-code="thr"></div>
+<div data-code="rank"></div>
+<div data-code="tune"></div>
+<p>The search picks C = 0.316 by cross-validation, yet on the 143 test tumours the default C = 1 has the slightly lower log-loss (0.076 against 0.085). Both differences are within noise for a test set of this size; unit 6 puts numbers on that noise.</p>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>Screening and confirmation use different thresholds.</b> A screening step should miss almost nothing and may raise many alarms; at threshold 0.1 the two-feature model misses one cancer and sends 34 healthy patients to further tests. A confirmation step needs precision. One model, two operating points.</li>
+  <li><b>Scorecards.</b> Credit scoring and clinical risk scores are logistic regressions because each coefficient is an odds ratio that a reviewer can inspect and challenge.</li>
+  <li><b>Propensity ranking.</b> For response, uptake or churn models the action is usually “contact the top 10%”. Judge those by precision in the top decile or by lift, not by accuracy at 0.5.</li>
+  <li><b>The baseline for every classifier.</b> If a boosted model does not clearly beat a regularised logistic regression on AUC and log-loss, the simpler model is easier to deploy, explain and monitor.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://scikit-learn.org/stable/modules/model_evaluation.html#classification-metrics">scikit-learn user guide, <i>Classification metrics</i></a>: definitions and averaging options for every score in this unit.</li>
+ <li><a href="https://doi.org/10.1016/j.patrec.2005.10.010">Fawcett (2006), <i>An introduction to ROC analysis</i></a>: the standard tutorial on ROC curves and AUC.</li>
+ <li><a href="https://doi.org/10.1371/journal.pone.0118432">Saito and Rehmsmeier (2015), <i>The precision-recall plot is more informative than the ROC plot when evaluating binary classifiers on imbalanced datasets</i></a>.</li>
+</ul>

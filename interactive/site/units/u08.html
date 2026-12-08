@@ -1,0 +1,79 @@
+<p class="lede">The models so far learn a boundary directly. Generative classifiers learn what each class looks like and let Bayes' rule draw the boundary. With strong assumptions they need very little data, which is why naive Bayes still sorts text decades after its independence assumption was shown to be wrong.</p>
+<ul class="goals">
+ <li>Build a classifier from class densities and priors with Bayes' rule</li>
+ <li>Say what naive Bayes, LDA and QDA each assume, and what each assumption costs</li>
+ <li>Explain why naive Bayes ranks well but is overconfident</li>
+</ul>
+
+<h3>Bayes' rule turns densities into a classifier</h3>
+<p>Suppose you know, for each class k, how its feature vectors are distributed, p(x | y = k), and how common the class is, P(y = k). Bayes' rule then gives the probability of each class for a new x.</p>
+<pre class="f">P(y = k | x)  =  p(x | y = k) · P(y = k)  /  Σ<sub>j</sub> p(x | y = j) · P(y = j)
+   posterior          likelihood     prior              normalising constant</pre>
+<p>Everything now depends on how the class densities are modelled. The classical choices assume each class is Gaussian and differ in how much freedom the covariance gets.</p>
+<div class="scroll"><table class="t">
+ <tr><th>Model</th><th>Each class is a Gaussian with</th><th>Boundary</th><th class="n">Parameters, d = 30, K = 2</th></tr>
+ <tr><td>QDA</td><td>its own mean and its own full covariance</td><td>curved (quadratic)</td><td class="n">990</td></tr>
+ <tr><td>LDA</td><td>its own mean, one covariance shared by all classes</td><td>straight</td><td class="n">525</td></tr>
+ <tr><td>Gaussian naive Bayes</td><td>its own mean and variances; features independent within a class</td><td>curved, axis-aligned</td><td class="n">120</td></tr>
+</table></div>
+<p>Fewer parameters mean lower variance and more bias. Naive Bayes is the extreme: it never estimates a correlation, so it remains usable when there are more features than rows.</p>
+
+<section class="lab" data-lab="gauss">
+ <h4>Three assumptions about the shape of a class</h4>
+ <p class="sub">Each ellipse covers about 95% of a fitted class density; the shading shows the resulting posterior. The prior slider changes how common Chinstrap penguins are assumed to be, without refitting anything. Data: Palmer penguins, 249 training and 84 test birds.</p>
+ <p class="try"><b>Try</b> naive Bayes: its ellipses cannot tilt, although the birds of each species clearly lie along a diagonal. LDA forces one common shape on all three species and gets straight borders. Then raise the Chinstrap prior and watch its region grow: when a class is more common, less evidence is needed to predict it.</p>
+</section>
+
+<p>On all four penguin measurements the ranking is as the table suggests: naive Bayes reaches 97.0% in 10-fold cross-validation, LDA 98.5%, QDA and logistic regression 98.8%. The independence assumption costs naive Bayes about two points, because within a species a longer bill goes with a longer flipper and it counts that evidence twice.</p>
+
+<h3>Naive Bayes for text</h3>
+<p>A message is reduced to its word counts. Each class has a probability for every word in the vocabulary, estimated from how often the word occurs in that class. Assuming words occur independently given the class, the evidence of a message is a sum over its words.</p>
+<pre class="f">log-odds(spam | message)  =  log [ P(spam) / P(ham) ]  +  Σ<sub>w</sub> count(w) · log [ P(w | spam) / P(w | ham) ]
+
+P(w | class)  =  (occurrences of w in the class + α)  /  (all word occurrences in the class + α·V)</pre>
+<p>V is the vocabulary size. The smoothing constant α keeps a word that was never seen in one class from having probability zero there; without it a single such word would veto the class no matter what the rest of the message says.</p>
+
+<section class="lab" data-lab="spam" data-wide>
+ <h4>Weigh a message word by word</h4>
+ <p class="sub">Type a message or pick an example. Each bar is one word's contribution to the log-odds of spam; the first bar is the prior. Words outside the 3,446-word vocabulary are ignored. Data: SMS Spam Collection, model fitted on 4,180 messages; your text stays in this page.</p>
+ <p class="try"><b>Try</b> the third example. “Call” and “free” are spam words, yet the message is classified as ham, because “me”, “when”, “you” and “are” each add evidence the other way. Then lower α to 0.01: rare words become decisive and the probabilities move further towards 0 and 1.</p>
+</section>
+
+<h3>Good ranking, overconfident probabilities</h3>
+<p>Words are not independent. “Prize” and “claim” tend to appear together, and naive Bayes counts each as fresh evidence. The direction of the evidence is usually right, so the ranking is good; the amount is exaggerated, so the probabilities are pushed towards 0 and 1. In the code below naive Bayes makes fewer errors than logistic regression on the same word counts (23 against 29) and still has the worse log-loss (0.098 against 0.073): almost half of its errors are made with more than 95% confidence. If the probabilities are going to drive a decision, calibrate them first (unit 14).</p>
+
+<h3>Tune it</h3>
+<table class="t">
+ <tr><th>Setting</th><th>What it does</th><th>How to search</th></tr>
+ <tr><td><code>alpha</code> (MultinomialNB)</td><td>Smoothing. Small values let rare words decide; large values flatten all word probabilities.</td><td>Log grid from 0.01 to 10, scored by log-loss.</td></tr>
+ <tr><td><code>var_smoothing</code> (GaussianNB)</td><td>Adds a fraction of the largest variance to every variance for numerical stability.</td><td>Rarely needs changing; 1e-9 to 1e-6.</td></tr>
+ <tr><td><code>priors</code></td><td>Class frequencies assumed at prediction time.</td><td>Set them to the deployment rates when the training mix is not representative.</td></tr>
+ <tr><td><code>shrinkage</code> (LDA), <code>reg_param</code> (QDA)</td><td>Pull the covariance estimate towards a simpler one when features are many and rows few.</td><td><code>shrinkage="auto"</code>; a grid from 0 to 1 for QDA.</td></tr>
+ <tr><td>Text representation</td><td>Counts, binary presence or TF-IDF; single words or n-grams; minimum document frequency.</td><td>Part of the pipeline; cross-validate it with the model.</td></tr>
+</table>
+
+<div data-code="setup"></div>
+<div data-code="gauss"></div>
+<div data-code="spam"></div>
+<div data-code="words"></div>
+<div data-code="proba"></div>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>Text triage with few labels.</b> Routing support tickets, flagging adverse-event reports, sorting incoming mail. Naive Bayes trains in milliseconds on a few hundred examples per class and gives a baseline that a fine-tuned language model (unit 20) has to beat by enough to justify its cost.</li>
+  <li><b>Base rates that differ between training and use.</b> A model trained on a balanced sample and deployed where positives are 2% only needs new priors. Discriminative models have to be reweighted or recalibrated instead.</li>
+  <li><b>More features than rows.</b> Shrunken LDA and naive Bayes remain stable where logistic regression needs heavy regularisation, for example with spectra or expression profiles.</li>
+  <li><b>Streams.</b> The model is a table of counts, so it can be updated message by message with <code>partial_fit</code> without retraining.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://hastie.su.domains/ElemStatLearn/">Hastie, Tibshirani and Friedman</a>, sections 4.3 (linear and quadratic discriminant analysis) and 6.6.3 (naive Bayes).</li>
+ <li><a href="https://doi.org/10.1023/A:1007413511361">Domingos and Pazzani (1997), <i>On the optimality of the simple Bayesian classifier under zero-one loss</i></a>: why naive Bayes classifies well even when its probabilities are wrong.</li>
+ <li><a href="https://papers.nips.cc/paper/2020-on-discriminative-vs-generative-classifiers-a-comparison-of-logistic-regression-and-naive-bayes">Ng and Jordan (2001), <i>On discriminative vs. generative classifiers</i></a>: naive Bayes learns faster, logistic regression ends up better.</li>
+ <li><a href="https://scikit-learn.org/stable/modules/naive_bayes.html">scikit-learn user guide, <i>Naive Bayes</i></a>.</li>
+</ul>

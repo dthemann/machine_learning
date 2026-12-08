@@ -1,0 +1,70 @@
+<p class="lede">A single tree is unstable. Average several hundred trees that each saw a slightly different version of the data, and the instability averages out. The random forest is accurate with default settings, cannot be overfitted by adding trees, and brings its own validation estimate.</p>
+<ul class="goals">
+ <li>Explain why averaging decorrelated trees reduces variance</li>
+ <li>Use the out-of-bag error as a free validation estimate</li>
+ <li>Tell impurity-based from permutation importance, and know which one to trust</li>
+</ul>
+
+<h3>Bagging: average over bootstrap samples</h3>
+<p>A bootstrap sample draws n rows from the training data with replacement. About 63% of the rows appear in it, some several times; the rest are left out. <b>Bagging</b> grows one deep tree on each of B bootstrap samples and averages their predictions: the mean for regression, the mean of the class probabilities for classification. Each tree has low bias and high variance, and averaging attacks the variance.</p>
+<pre class="f">Var( average of B trees )  =  ρ·σ²  +  (1 − ρ)·σ² / B
+σ² = variance of one tree     ρ = correlation between the predictions of two trees</pre>
+<p>More trees shrink the second term to nothing. The first term stays, so the trees have to be made less alike. A <b>random forest</b> does that by letting each split choose only among a random subset of the features. A strong feature can then no longer be the root of every tree. Each tree becomes a little worse and the average becomes better.</p>
+
+<section class="lab" data-lab="forest">
+ <h4>From one tree to two hundred</h4>
+ <p class="sub">A forest on bill length and depth. The large map is the average of the first trees; the three small maps are the first three individual trees. Data: Palmer penguins, 249 training and 84 test birds.</p>
+ <p class="try"><b>Try</b> 1, 10 and 200 trees: the jagged map of a single tree turns into smooth borders with graded confidence. Then switch off the randomness: all two hundred trees are identical, and averaging them changes nothing. The forest works because its trees disagree.</p>
+</section>
+
+<p>On the solubility data the steps are worth these amounts in 5-fold RMSE: one deep tree 1.07, three hundred bagged trees 0.85, a forest that tries a third of the features at each split 0.83.</p>
+
+<h3>Out-of-bag error: validation for free</h3>
+<p>Every tree leaves out about 37% of the rows. To judge the forest on row i, average only the trees that never saw row i. The resulting <b>out-of-bag</b> (OOB) predictions behave like cross-validated ones, at no extra cost. In the code below the OOB RMSE settles at 0.82 from fifty trees on; 5-fold cross-validation of the same forest gives 0.83. The OOB curve is also how you choose the number of trees: add trees until it is flat. More trees never make the forest worse. They only cost time and memory.</p>
+
+<h3>Which features matter? Two answers that can disagree</h3>
+<p><b>Impurity-based importance</b> adds up, for each feature, the impurity reduction of all splits that used it, weighted by node size. It is computed from the training data during fitting and comes for free. <b>Permutation importance</b> takes a fitted model and held-out data, shuffles one feature's column, and measures how much the score drops. It is slower and it measures what you care about: how much the predictions on new data depend on the feature.</p>
+
+<section class="lab" data-lab="imp">
+ <h4>A column of noise that looks important</h4>
+ <p class="sub">A 300-tree forest predicting churn. Two columns were added: <b>noise_number</b>, random normal values, and <b>noise_category</b>, a random label with three levels. Neither can carry information. Data: telco churn, 5,282 training and 1,761 test customers; <b>the two noise columns are simulated</b>; computed with scikit-learn.</p>
+ <p class="try"><b>Try</b> the three importance measures with a minimum leaf size of 1. Impurity-based importance ranks the numeric noise column fourth of 21. Permutation importance on test data puts it at zero. Then set the leaf size to 20: the artefact shrinks, and the test AUC improves.</p>
+</section>
+<p>The explanation is in the depth of the trees. With a leaf size of one, each tree keeps splitting until its leaves are pure, and near the bottom it splits nodes of a few customers on whatever feature offers many distinct thresholds. A continuous noise column offers thousands. Those splits reduce training impurity, so they are counted, although they are pure memorisation: the training AUC of this forest is 1.000 and its test AUC 0.833. Use permutation importance on held-out data when the ranking will be shown to anyone, and read unit 15 for what it does with correlated features.</p>
+
+<h3>Tune it</h3>
+<table class="t">
+ <tr><th>Setting</th><th>What it does</th><th>How to search</th></tr>
+ <tr><td><code>n_estimators</code></td><td>More trees lower the variance of the average. No risk of overfitting; cost grows linearly.</td><td>300 to 1,000; stop where the OOB curve is flat.</td></tr>
+ <tr><td><code>max_features</code></td><td>Features tried at each split. Fewer means more diverse trees.</td><td><code>"sqrt"</code> for classification; 0.3, 0.5 and 1.0 for regression.</td></tr>
+ <tr><td><code>min_samples_leaf</code></td><td>Regularises every tree and smooths the probabilities.</td><td>1, 5, 20. Helped on churn (test AUC 0.845 against 0.833), hurt on solubility.</td></tr>
+ <tr><td><code>max_samples</code></td><td>Size of each bootstrap sample. Smaller is faster and more diverse.</td><td>0.5 to 1.0 on large data.</td></tr>
+ <tr><td><code>class_weight</code></td><td>Reweights classes within each bootstrap sample.</td><td><code>"balanced_subsample"</code> for imbalanced targets; unit 14.</td></tr>
+</table>
+<div class="note"><p><b>Forests are forgiving.</b> The defaults are usually within a few percent of the tuned optimum. That makes a forest the right first serious model on a new tabular problem, and it means tuning effort is better spent on gradient boosting (unit 12).</p></div>
+
+<div data-code="setup"></div>
+<div data-code="bag"></div>
+<div data-code="oob"></div>
+<div data-code="leaf"></div>
+<div data-code="imp"></div>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>First model on a new table.</b> No scaling, no encoding beyond integer codes, tolerant of outliers and irrelevant columns, and an OOB score within a minute. If the forest finds nothing, more elaborate models rarely will.</li>
+  <li><b>Structure–property models.</b> Forests on molecular descriptors or fingerprints have been a standard in chemistry for two decades because they cope with many correlated, partly irrelevant descriptors.</li>
+  <li><b>A rough uncertainty signal.</b> The spread of the individual tree predictions for one row is large where the forest is unsure. It is not a calibrated interval, but it ranks predictions by reliability.</li>
+  <li><b>Where not to use it.</b> A forest cannot predict beyond the range of targets it was trained on, so it fails on trends. It is also bulky: hundreds of deep trees are slow to serve under tight latency limits.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://doi.org/10.1023/A:1010933404324">Breiman (2001), <i>Random forests</i></a>: the original paper, including out-of-bag estimation and permutation importance.</li>
+ <li><a href="https://doi.org/10.1186/1471-2105-8-25">Strobl, Boulesteix, Zeileis and Hothorn (2007), <i>Bias in random forest variable importance measures</i></a>: why impurity importance favours features with many values.</li>
+ <li><a href="https://scikit-learn.org/stable/auto_examples/inspection/plot_permutation_importance.html">scikit-learn example, <i>Permutation importance vs random forest feature importance (MDI)</i></a>: the experiment of the second lab on another dataset.</li>
+ <li><a href="https://hastie.su.domains/ElemStatLearn/">Hastie, Tibshirani and Friedman</a>, chapter 15.</li>
+</ul>

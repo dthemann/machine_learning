@@ -1,0 +1,106 @@
+<p class="lede">Models read numbers literally. A feature measured in grams outweighs one measured in millimetres, a category must become numbers somehow, and a statistic computed from the wrong rows quietly tells the model the answer.</p>
+<ul class="goals">
+ <li>Choose scaling, encoding and imputation by what the model family needs</li>
+ <li>Recognise the three common routes by which information leaks into training</li>
+ <li>Build preparation into a pipeline so that cross-validation stays honest</li>
+</ul>
+
+<h3>Scale: distance-based models take units at face value</h3>
+<p>k-NN, support vector machines, k-means and PCA all work on distances or variances. Regularised linear models and neural networks penalise or update every weight on the same footing. For all of them a feature with a large numeric range dominates unless the features are brought to a common scale first.</p>
+<pre class="f">standardise   z = (x − mean) / sd          mean 0, sd 1; the default
+min–max       z = (x − min) / (max − min)   range 0..1; sensitive to outliers
+robust        z = (x − median) / IQR        when a few extreme values distort mean and sd
+log           z = log(1 + x)                for right-skewed counts and amounts, before scaling</pre>
+<p>The mean, sd, min, max and median in these formulas are <b>fitted quantities</b>. They are estimated from the training rows and then applied unchanged to validation, test and production rows.</p>
+
+<section class="lab" data-lab="scale">
+ <h4>Change the unit and k-NN changes its mind</h4>
+ <p class="sub">k-NN on bill length and body mass. The data never change; only the units that the distance is computed in. Data: Palmer penguins, 249 training and 84 test birds.</p>
+ <p class="try"><b>Try</b> raw units: one gram counts as much as one millimetre, so the map turns into horizontal bands of body mass and Adelie and Chinstrap, which weigh about the same, cannot be told apart. Switch mass to kilograms and the bands turn vertical. Only a common scale lets both features speak.</p>
+</section>
+
+<h3>Categories and gaps</h3>
+<p>A categorical feature has no numeric meaning until you give it one. <b>One-hot encoding</b> creates one 0/1 column per level and is the safe default for linear models, k-NN and networks. <b>Ordinal codes</b> (0, 1, 2, …) impose an order; trees can work with them because a tree only asks “is the code below a threshold”, but a linear model would treat level 4 as twice level 2. <b>Target encoding</b> replaces each level by the mean target of that level. It handles hundreds of levels compactly, and it is a leak unless the means are computed out-of-fold.</p>
+<p>Missing values need a decision too. The usual one is to impute the training median (numeric) or the most frequent level (categorical) and, when missingness may itself carry signal, to add a 0/1 indicator column. Histogram-based gradient boosting (unit 12) accepts missing values directly and learns which branch they should follow.</p>
+
+<section class="lab" data-lab="rows" data-wide>
+ <h4>Seven rows on their way through a pipeline</h4>
+ <p class="sub">Real rows from the California housing training set. Tick a step and watch what it does to the table. Changed cells are highlighted. Every number a step needs was learned from the 16,512 training rows.</p>
+ <p class="try"><b>Try</b> the steps in order. After the last one every column is on a comparable scale and nothing is missing or textual: this matrix, and not the raw table, is what the model sees.</p>
+</section>
+
+<table class="t">
+ <tr><th>Model family</th><th>Scaling</th><th>Categories</th><th>Missing values</th></tr>
+ <tr><td>k-NN, SVM, k-means, PCA</td><td>required</td><td>one-hot</td><td>impute</td></tr>
+ <tr><td>Linear and logistic regression</td><td>needed with regularisation</td><td>one-hot</td><td>impute, add an indicator</td></tr>
+ <tr><td>Neural networks</td><td>required</td><td>one-hot or learned embeddings</td><td>impute</td></tr>
+ <tr><td>Trees, forests, boosting</td><td>not needed: splits depend on order only</td><td>ordinal codes or native categorical support</td><td>native in histogram boosting; otherwise impute</td></tr>
+</table>
+
+<h3>Leakage: when training data knows too much</h3>
+<p>Leakage means the model was fitted with information that will not be available when it is used. The validation score rises, sometimes spectacularly, and performance in use does not follow. It arrives by three main routes.</p>
+<ul>
+ <li><b>Preparation fitted on all rows.</b> A scaler, imputer or feature selector that saw the validation rows has shaped the features with them.</li>
+ <li><b>A feature that is a consequence of the target.</b> In the bank-marketing data the call duration predicts a sale very well. It is also unknown until the call is over.</li>
+ <li><b>Rows that are not independent.</b> The same patient, customer or time period on both sides of the split. Unit 6 covers group and time splits.</li>
+</ul>
+
+<figure class="fig dia">
+<svg viewBox="0 0 980 226" role="img" aria-label="Two ways to combine feature selection with cross-validation: fitted on all five folds, which leaks, or on the four training folds only">
+ <defs><marker id="ar2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="currentColor"/></marker></defs>
+ <g class="b"><text x="8" y="50">Leaky</text><text x="8" y="158">Clean</text></g>
+ <g class="m"><text x="8" y="66">prepare,</text><text x="8" y="80">then split</text><text x="8" y="174">split,</text><text x="8" y="188">then prepare</text><text x="110" y="22">rows used to fit scaler, imputer, selector</text><text x="110" y="130">rows used to fit scaler, imputer, selector</text></g>
+ <g fill="var(--soft)" stroke="currentColor" stroke-width="1.5">
+  <rect x="110" y="34" width="58" height="34"/><rect x="168" y="34" width="58" height="34"/><rect x="226" y="34" width="58" height="34"/><rect x="284" y="34" width="58" height="34"/>
+  <rect x="110" y="142" width="58" height="34"/><rect x="168" y="142" width="58" height="34"/><rect x="226" y="142" width="58" height="34"/><rect x="284" y="142" width="58" height="34"/>
+ </g>
+ <rect x="342" y="34" width="58" height="34" fill="var(--hi)" stroke="currentColor" stroke-width="1.5"/>
+ <rect x="342" y="142" width="58" height="34" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4"/>
+ <g text-anchor="middle"><text x="139" y="56">fold 1</text><text x="197" y="56">fold 2</text><text x="255" y="56">fold 3</text><text x="313" y="56">fold 4</text><text x="371" y="56" style="fill:var(--hiink)">fold 5</text>
+  <text x="139" y="164">fold 1</text><text x="197" y="164">fold 2</text><text x="255" y="164">fold 3</text><text x="313" y="164">fold 4</text><text x="371" y="164">fold 5</text></g>
+ <g fill="none" stroke="currentColor" stroke-width="1.5">
+  <path d="M408 51h44M408 159h44M660 51h44M660 159h44" marker-end="url(#ar2)"/>
+  <rect x="456" y="26" width="204" height="50" rx="6"/><rect x="456" y="134" width="204" height="50" rx="6"/><rect x="708" y="26" width="264" height="50" rx="6"/><rect x="708" y="134" width="264" height="50" rx="6"/>
+ </g>
+ <g text-anchor="middle"><text x="558" y="48" class="b">fitted preparation</text><text x="558" y="156" class="b">fitted preparation</text><text x="840" y="48" class="b">model scored on fold 5</text><text x="840" y="156" class="b">model scored on fold 5</text></g>
+ <g text-anchor="middle" class="m"><text x="558" y="65">has seen fold 5</text><text x="558" y="173">has never seen fold 5</text><text x="840" y="65">score is too good to be true</text><text x="840" y="173">score estimates new data</text>
+  <text x="371" y="88">validation rows leak in</text><text x="371" y="196">held out</text></g>
+ <text x="110" y="218" class="m">The clean lane repeats for every fold: the preparation is refitted five times. A scikit-learn Pipeline does this for you.</text>
+</svg>
+<figcaption><b>The order of two steps decides whether the score can be trusted.</b> Anything that learns from data belongs inside the cross-validation loop, on the training folds only.</figcaption>
+</figure>
+
+<section class="lab" data-lab="leak">
+ <h4>Predicting real labels from pure noise</h4>
+ <p class="sub">Each column is random noise, so no model can beat the majority-class rate honestly. The 20 columns that correlate best with the labels are selected, then a logistic regression is cross-validated. Labels: the 569 breast-cancer diagnoses. <b>Features: simulated noise.</b> Averages over five noise draws, computed with scikit-learn.</p>
+ <p class="try"><b>Try</b> more candidate columns. With more noise to choose from, the selector finds columns that match the labels better by chance. Selected outside cross-validation, they have already seen the validation rows, and the score climbs. Inside, it stays where it belongs.</p>
+</section>
+
+<h3>The pipeline is the unit of modelling</h3>
+<p>The remedy for the first leak is mechanical: put every fitted step and the model into one <code>Pipeline</code>, and cross-validate, tune and deploy that object. Nothing can then be fitted on rows it should not see, and the preparation used in production is exactly the one that was validated.</p>
+<div data-code="setup"></div>
+<div data-code="pipe"></div>
+<div data-code="scale"></div>
+<div data-code="leak"></div>
+<p>An AUC of 0.935 falls to 0.798 once the feature that is only known afterwards is removed. The second number is the one a campaign planner can expect. No algorithm detects this kind of leak; it takes someone who knows when each field is written.</p>
+<div data-code="select"></div>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>Audit every feature with one question: when is this value known?</b> Fields filled in after the event, status codes that are updated later, and totals that include the outcome period are the usual suspects. A single feature with implausibly high importance is the typical symptom.</li>
+  <li><b>Compute aggregates as of the prediction date.</b> “Average order value” must use orders before the snapshot, not the customer's whole history. In SQL this is a filter on the date, and it is easy to forget.</li>
+  <li><b>Split by entity when entities repeat.</b> If one customer contributes many rows, keep all of them on the same side of the split. Otherwise the model is rewarded for recognising the customer.</li>
+  <li><b>Ship the pipeline, not the model.</b> The fitted imputer medians and scaler statistics are part of the model. Saving only the estimator and re-deriving the preparation in another system is the classic source of training-serving skew.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://scikit-learn.org/stable/common_pitfalls.html">scikit-learn, <i>Common pitfalls and recommended practices</i></a>: inconsistent preprocessing and data leakage with short examples.</li>
+ <li><a href="https://doi.org/10.1145/2382577.2382579">Kaufman, Rosset, Perlich and Stitelman (2012), <i>Leakage in data mining: formulation, detection, and avoidance</i></a>: the standard taxonomy.</li>
+ <li><a href="https://doi.org/10.1016/j.patter.2023.100804">Kapoor and Narayanan (2023), <i>Leakage and the reproducibility crisis in machine-learning-based science</i></a>: how often published results fail for this reason.</li>
+ <li><a href="https://hastie.su.domains/ElemStatLearn/">Hastie, Tibshirani and Friedman</a>, section 7.10.2, “The wrong and right way to do cross-validation”: the origin of the noise experiment in the lab.</li>
+</ul>

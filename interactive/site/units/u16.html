@@ -1,0 +1,107 @@
+<p class="lede">Clustering groups rows that resemble each other when nobody has labelled them. There is no target to check against, so each algorithm's built-in idea of what a cluster is decides the result. This unit shows four such ideas on real data, and how to judge a clustering when no answer key exists.</p>
+<ul class="goals">
+ <li>Follow k-means step by step and name its assumptions</li>
+ <li>Choose a method by the shape of cluster it is able to find</li>
+ <li>Judge clusters by stability and usefulness, with internal indices as a guide</li>
+</ul>
+
+<h3>Four definitions of a cluster</h3>
+<table class="t">
+ <tr><th>Method</th><th>A cluster is</th><th>You choose</th><th>Typical failure</th></tr>
+ <tr><td>k-means</td><td>the points nearest to a common centre</td><td>the number of clusters k</td><td>Cuts elongated or unequal clusters; forces every point into a cluster.</td></tr>
+ <tr><td>Agglomerative (hierarchical)</td><td>whatever was merged below a chosen height of a tree</td><td>the linkage and the cut</td><td>Single linkage chains points together; a merge is never undone.</td></tr>
+ <tr><td>Gaussian mixture</td><td>a Gaussian cloud; membership is a probability</td><td>the number of components and the covariance type</td><td>Non-Gaussian shapes; many parameters in high dimension.</td></tr>
+ <tr><td>DBSCAN, HDBSCAN</td><td>a region of high density</td><td>a radius and a minimum count</td><td>Clusters of different density; sensitive to the radius.</td></tr>
+</table>
+<p>The penguin data serve as a test case because they come with an answer the algorithms never see: the species. The <b>adjusted Rand index</b> (ARI) compares two groupings of the same rows. It is 1 for identical groupings and about 0 for unrelated ones. In real applications there is usually nothing to grade against, which is the subject of the last section.</p>
+
+<h3>k-means</h3>
+<p>k-means looks for k centres that minimise the <b>inertia</b>: the sum of squared distances from every point to its nearest centre.</p>
+<pre class="f">J = Σ<sub>i</sub> ‖ x<sub>i</sub> − μ<sub>c(i)</sub> ‖²          c(i) = the cluster of point i,   μ<sub>c</sub> = the centre of cluster c</pre>
+<p>Lloyd's algorithm alternates two steps until nothing changes. <b>Assignment:</b> every point joins its nearest centre. <b>Update:</b> every centre moves to the mean of its points. Neither step can raise J, so the procedure converges, but to a local minimum that depends on the start. Libraries therefore begin with spread-out centres (k-means++) and keep the best of several runs (<code>n_init</code>).</p>
+
+<section class="lab" data-lab="kmeans">
+ <h4>k-means, one step at a time</h4>
+ <p class="sub">Each press of Step performs one half of an iteration. Shaded regions show which centre is nearest; yellow markers are the centres, with their paths. Cluster colours are matched to the species they mostly contain, to make comparison easy. The algorithm never sees the species. Data: Palmer penguins, 333 birds; or 333 uniform random points.</p>
+ <p class="try"><b>Try</b> Step until it converges, then tick “colour by species” to see which birds were misplaced. Untick “standardise”: body mass is measured in grams and bill length in millimetres, so the clusters become horizontal bands of body mass. Press “new start” several times at k = 5: some starts end with a higher inertia than others. Finally switch to random points.</p>
+</section>
+
+<p>Three properties follow from the objective. Distances are Euclidean, so features must be on comparable scales: on all four penguin measurements, k-means agrees with the species at an ARI of 0.80 after standardising and 0.32 without. Squared distances favour round clusters of similar size. And every point is assigned, including outliers.</p>
+
+<h3>How many clusters?</h3>
+<figure data-fig="choose"><figcaption><b>Three views of the choice of k for k-means on four standardised penguin measurements.</b> Inertia falls with every added cluster. The silhouette is highest at two. Stability is the agreement (ARI) between clusterings of two random 80% subsamples, averaged over 20 pairs: two, three and five clusters are reproducible, four and seven are not.</figcaption></figure>
+<p>Inertia always falls as k grows, so it cannot simply be minimised. The <b>elbow</b> heuristic looks for the k after which the gain flattens. Here the curve bends at two and again at three, without a clear answer. The <b>silhouette</b> compares, for each point, the mean distance to its own cluster (a) with the mean distance to the nearest other cluster (b):</p>
+<pre class="f">s = (b − a) / max(a, b)          between −1 and 1; the silhouette of a clustering is the mean over all points</pre>
+<p>It peaks at k = 2 with 0.53, where the Gentoo penguins stand apart from the two smaller species. <b>Stability</b> asks a different question: would another sample give the same clusters?</p>
+<p>So which k is right? Two clusters separate Gentoo from the rest. Three approximate the species (ARI 0.80). Six approximate species and sex: male penguins are larger, and the six clusters agree with the six species-and-sex groups at an ARI of 0.74. The data have structure at several levels. No index can tell which level you need. That depends on what the clusters are for.</p>
+
+<h3>Hierarchies</h3>
+<p>Agglomerative clustering starts with every point as its own cluster and repeatedly merges the two closest clusters. The <b>linkage</b> defines the distance between two clusters: single (their closest pair of points), complete (the farthest pair), average, or Ward (the merge that increases inertia least). The result is a tree, the <b>dendrogram</b>. The number of clusters is chosen afterwards by cutting the tree.</p>
+
+<section class="lab" data-lab="dend">
+ <h4>Cut the tree</h4>
+ <p class="sub">Dendrogram of 60 randomly chosen penguins, Ward linkage on four standardised measurements. Each leaf is one bird. The height of a link is the distance at which two clusters were merged. Below the leaves: species (A Adelie, C Chinstrap, G Gentoo) and sex (f, m), which the algorithm did not see. Computed with SciPy.</p>
+ <p class="try"><b>Try</b> two clusters, then three, then six. The top split separates the Gentoo penguins. The next separates Adelie from Chinstrap. Further down, the branches largely follow sex within a species. Long vertical stretches without a merge mark well-separated groups.</p>
+</section>
+
+<p>The linkage matters. On all 333 penguins, cut at three clusters, Ward linkage reaches an ARI of 0.91 against the species, complete and average linkage 0.94. Single linkage reaches 0.65: it chains neighbouring points together and returns clusters of 213, 119 and 1 penguins.</p>
+
+<h3>Soft clusters: Gaussian mixtures</h3>
+<p>A Gaussian mixture model describes the data as a sum of k Gaussian clouds, each with its own mean, covariance matrix and weight. Fitting alternates like k-means, with soft assignments: every point receives a probability for each component (the EM algorithm). k-means is the special case of equal, round clouds and hard assignments. Because a mixture is a probability model, the number of components can be chosen with an information criterion such as <b>BIC</b>, which weighs the fit against the number of parameters.</p>
+<div class="two">
+<figure data-fig="gmm"><figcaption><b>Three Gaussian components fitted to bill length and bill depth.</b> Ellipses mark two standard deviations. Hollow points have less than 90% probability for their most likely component: 26 of 333. The mixture agrees with the species at an ARI of 0.91; k-means on the same two features reaches 0.82.</figcaption></figure>
+<figure data-fig="bic"><figcaption><b>BIC for one to six components</b> on the same two features. Lower is better. The minimum is at three.</figcaption></figure>
+</div>
+<p>On all four measurements the mixture reaches an ARI of 0.96, the best result in this unit. The species are elongated clouds: within a species, a larger bird has a longer bill, longer flippers and more mass. A full covariance matrix models that. k-means assigns 22 Adelie penguins to the Chinstrap cluster.</p>
+
+<h3>Density: DBSCAN</h3>
+<p>DBSCAN defines clusters as regions where points are dense. A point with at least <code>min_samples</code> points within the radius <code>eps</code>, itself included, is a <b>core point</b>. Core points within eps of each other belong to the same cluster. Other points within eps of a core point join its cluster as border points. Everything else is <b>noise</b>. There is no k: the number of clusters follows from the two parameters, and clusters can have any shape.</p>
+
+<section class="lab" data-lab="map" data-wide>
+ <h4>Dense areas on a map</h4>
+ <p class="sub">Each dot is one census district, placed at its longitude and latitude. DBSCAN measures distance in kilometres on the sphere. The eight largest clusters are coloured, smaller ones are dark grey, noise is small and light. Data: California housing, a random sample of 3,000 of the 20,640 districts; clustered in your browser, identical to scikit-learn.</p>
+ <p class="try"><b>Try</b> the default (20 km, 15 districts): eleven dense areas, led by Los Angeles, the Bay Area and San Diego, and one district in eight left as noise. Raise the radius to 25 km: neighbouring metropolitan areas merge. Lower it to 8 km: the cities break up and noise grows. Then switch to k-means: it divides the whole state into k regions and has no notion of empty space.</p>
+</section>
+
+<p>DBSCAN applies one density threshold to the whole data set. If dense and sparse clusters coexist, no single radius fits both: on the map, the large cities merge before the smaller towns are found. <b>HDBSCAN</b> removes the radius by building a hierarchy over all density levels and keeping the clusters that persist; scikit-learn provides it as <code>HDBSCAN</code>. On the penguins, both find only two clusters. Adelie and Chinstrap overlap without a gap in density between them.</p>
+
+<h3>Judging a clustering</h3>
+<table class="t">
+ <tr><th>Evidence</th><th>Question it answers</th><th>Tools</th></tr>
+ <tr><td>Internal indices</td><td>Are the clusters compact and well separated, in this geometry?</td><td>Silhouette, Davies–Bouldin, Calinski–Harabasz</td></tr>
+ <tr><td>Stability</td><td>Would another sample give the same clusters?</td><td>ARI between clusterings of subsamples or bootstrap samples</td></tr>
+ <tr><td>External agreement</td><td>Do the clusters match a grouping I already know?</td><td>ARI, adjusted mutual information</td></tr>
+ <tr><td>Usefulness</td><td>Do the clusters differ in something that was not used to form them, and do they lead to different actions?</td><td>Cluster profiles; a downstream test</td></tr>
+</table>
+<div class="note"><b>Clusters always appear.</b> In the first lab, k-means turns uniform random points into three tidy groups with a silhouette near 0.4, not far below the 0.47 of the real birds. Internal indices also share the geometry of k-means: they reward compact, round clusters and will rate a correct density-based result of curved clusters as poor. Use them to compare settings within one method. Treat a clustering as a hypothesis until it is stable and useful.</div>
+
+<p>A working order for a clustering project: decide what the clusters are for and choose the features accordingly. Scale them, and transform strongly skewed ones. With many correlated features, reduce the dimension first (unit 17), because distances lose contrast in high dimension (unit 7). Run two methods with different assumptions. Check stability. Then profile each cluster by its feature means, name it, and show the profiles to someone who knows the domain.</p>
+
+<div data-code="setup"></div>
+<div data-code="kmeans"></div>
+<div data-code="choosek"></div>
+<div data-code="compare"></div>
+<div data-code="geo"></div>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>Customer and account segmentation.</b> Cluster on behaviour, such as volume, product mix, channel and growth. Profile each segment and attach a different action to each. A segment that does not change what you do is not worth keeping.</li>
+  <li><b>Territory planning.</b> k-means on coordinates yields compact regions, as in the map lab. Real territories also need balanced workload, which calls for constrained variants or a post-processing step.</li>
+  <li><b>Hot spots and anomalies.</b> DBSCAN finds dense areas of any shape: prescribing clusters on a map, bursts of events in time, groups of similar transactions. Its noise points are candidates for a closer look.</li>
+  <li><b>Patient subgroups.</b> Tempting and risky. A cluster is a candidate subtype only if it is stable across cohorts and differs in outcomes or treatment response that were not used for clustering.</li>
+  <li><b>Compressing categories.</b> Cluster thousands of products or diagnosis codes by their usage profile and use the cluster as a feature in a supervised model.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://scikit-learn.org/stable/modules/clustering.html">scikit-learn user guide, <i>Clustering</i></a>: all methods of this unit side by side, and the section on clustering performance evaluation.</li>
+ <li><a href="https://www.statlearning.com/">James, Witten, Hastie and Tibshirani, <i>An Introduction to Statistical Learning</i></a>, chapter 12: k-means and hierarchical clustering with their practical issues.</li>
+ <li><a href="https://doi.org/10.1016/0377-0427(87)90125-7">Rousseeuw (1987), <i>Silhouettes: a graphical aid to the interpretation and validation of cluster analysis</i></a>.</li>
+ <li>Ester, Kriegel, Sander and Xu (1996), <i>A density-based algorithm for discovering clusters in large spatial databases with noise</i>, KDD-96: the DBSCAN paper.</li>
+ <li><a href="https://arxiv.org/abs/1502.02555">Hennig (2015), <i>What are the true clusters?</i></a>: why the right clustering depends on the purpose.</li>
+ <li><a href="https://doi.org/10.1371/journal.pone.0090081">Gorman, Williams and Fraser (2014), <i>Ecological sexual dimorphism and environmental variability within a community of Antarctic penguins</i></a>: the source of the penguin data, and the reason six clusters make sense.</li>
+</ul>

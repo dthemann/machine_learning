@@ -1,0 +1,92 @@
+<p class="lede">Many data sets have more columns than independent directions of variation. Dimensionality reduction replaces the columns with a few new coordinates that keep most of what matters: for plotting, for compression, and as input to other models. PCA does this with straight axes and exact arithmetic. t-SNE and UMAP bend the space to keep neighbours together, and their pictures need careful reading.</p>
+<ul class="goals">
+ <li>Compute principal components and read scores, loadings and explained variance</li>
+ <li>Choose the number of components for a purpose</li>
+ <li>Read t-SNE and UMAP maps without over-interpreting them</li>
+</ul>
+
+<h3>Principal component analysis</h3>
+<p>PCA looks for the direction along which the centred data vary most. That direction is the first principal component. The second is the direction of largest remaining variance at a right angle to the first, and so on. Each component is a list of weights, one per original feature: its <b>loadings</b>. Projecting a row onto the components gives its <b>scores</b>, the coordinates of the row in the new system.</p>
+<pre class="f">X − mean = U S Vᵀ                    the rows of Vᵀ are the components: unit length, mutually orthogonal
+scores  Z = (X − mean) V<sub>k</sub>              reconstruction  X̂ = mean + Z V<sub>k</sub>ᵀ
+share of variance of component j = s<sub>j</sub>² / Σ s²</pre>
+<p>Keeping the first k components gives the best approximation of the data that k linear coordinates allow: no other choice rebuilds the rows with a smaller squared error.</p>
+
+<section class="lab" data-lab="pca">
+ <h4>Rebuild a digit from k numbers</h4>
+ <p class="sub">PCA fitted on 1,347 training images of handwritten digits, 8×8 pixels each. The image you pick is one of 450 test images that PCA did not see. It is rebuilt as the mean image plus weighted components. In component images, orange pixels add ink and blue pixels remove it. Data: handwritten digits (UCI, bundled with scikit-learn).</p>
+ <p class="try"><b>Try</b> k = 2: the rebuilt image is a blur that several digits share. At 10 components 74% of the variance is back. At 21 it is 90%, and 41 components carry 99%. Each image was stored as 64 numbers; a third of that carries almost everything. Pick another image: the components stay the same, only the weights change.</p>
+</section>
+
+<h3>What a component means</h3>
+<p>A component is interpreted through its loadings. The breast-cancer data have 30 measurements of cell nuclei in very different units, so they are standardised first. Without that step the first component would hold 98% of the variance and consist almost entirely of the two area measurements, simply because they have the largest numbers.</p>
+<div class="two">
+<figure data-fig="biplot"><figcaption><b>Scores of 569 tumours on the first two components</b> of the standardised data, with the loadings of six features drawn as arrows (lengthened for visibility). PCA never saw the diagnosis. The first component still separates the two groups: used alone as a score it reaches an AUC of 0.97.</figcaption></figure>
+<figure data-fig="load"><figcaption><b>Loadings of the ten “mean” features.</b> All loadings on component 1 are positive: it measures how large and irregular the nuclei are overall. Component 2 contrasts fractal dimension, smoothness and symmetry with radius, perimeter and area: irregular outline against size.</figcaption></figure>
+</div>
+<p>The components explain 44% and 19% of the variance here. They are orthogonal by construction, and each explains less than the one before. Their sign is arbitrary: another library may flip an axis. Every component mixes all features, which makes components harder to explain to others than original features.</p>
+
+<h3>How many components?</h3>
+<p>Three ways to choose k: a target share of variance, often 90 to 95%; the bend in the curve of explained variance; or, when PCA feeds a model, cross-validation. Put PCA into the pipeline and tune k like any other hyperparameter (unit 13).</p>
+<figure data-fig="knn"><figcaption><b>Accuracy of a 5-nearest-neighbour classifier on the first k components of the digit images</b> (5-fold cross-validation on the training images; PCA refitted in every fold). Fifteen components reach 0.982, against 0.983 on all 64 pixels. Two components reach 0.64.</figcaption></figure>
+<div class="note"><b>PCA is unsupervised.</b> It ranks directions by variance, not by usefulness for a target. A direction of small variance can carry the signal you need. In the tumour data variance and diagnosis happen to coincide. If prediction is the goal, compare with supervised alternatives: regularisation (unit 4), partial least squares, or linear discriminant analysis (unit 8).</div>
+
+<h3>Maps of neighbours: t-SNE and UMAP</h3>
+<p>Two components keep 28% of the variance of the digit images, and the classes overlap. A straight projection cannot do better. t-SNE and UMAP give up straightness. They place the points on a plane so that each point's nearest neighbours in the original space remain its neighbours on the map.</p>
+<p><b>t-SNE</b> turns distances into neighbour probabilities. In the original space it uses a Gaussian whose width is set for each point by the <b>perplexity</b>, roughly the number of neighbours a point attends to. On the map it uses a heavy-tailed t-distribution, which gives distant points room. It then moves the map points until the two sets of probabilities agree as well as possible.</p>
+<p><b>UMAP</b> builds a weighted graph that connects each point to its <code>n_neighbors</code> nearest neighbours, and lays the graph out so that connected points attract each other and unconnected points repel. <code>min_dist</code> sets how tightly points may pack. UMAP is usually faster and can place new points with <code>transform</code>; scikit-learn's t-SNE cannot.</p>
+
+<section class="lab" data-lab="emb">
+ <h4>Three kinds of map for 1,797 digits</h4>
+ <p class="sub">Each dot is one handwritten digit, placed by the chosen method from its 64 pixel values. Colours and number labels show the true digit, which no method saw. Hover over a dot to see the image. Embeddings computed with scikit-learn and umap-learn.</p>
+ <p class="try"><b>Try</b> PCA first, then t-SNE and UMAP: the overlapping cloud becomes ten islands. Compare perplexity 30 with “30, other start”: the same islands in different places. Change the perplexity or the number of neighbours and watch islands split, merge and move. Then highlight single digits to see which ones each method scatters.</p>
+</section>
+
+<table class="t">
+ <tr><th>On a t-SNE or UMAP map</th><th>Can you read it?</th></tr>
+ <tr><td>Which points are neighbours</td><td>Yes. This is what the methods optimise: trustworthiness is 0.99 here, against 0.83 for the PCA map.</td></tr>
+ <tr><td>That separate islands exist</td><td>Mostly, if they persist across settings and random starts.</td></tr>
+ <tr><td>Distances between islands</td><td>No. The rank correlation with the original distances is about 0.5, and 0.40 for t-SNE from a random start.</td></tr>
+ <tr><td>Size and density of an island</td><td>No. Both methods even out density, and <code>min_dist</code> changes it at will.</td></tr>
+ <tr><td>The axes</td><td>No. They have no meaning; the map can be rotated freely.</td></tr>
+</table>
+<p>Working defaults: put the features on a common scale. With thousands of features, reduce to 30 to 50 principal components first. Start t-SNE from PCA. Try several perplexities or neighbour counts, and fix the random seed. Do not report a cluster that appears on one map only. To cluster, work in the original or the PCA space and use the map to display the result (unit 16).</p>
+
+<h3>Related methods</h3>
+<table class="t">
+ <tr><th>Method</th><th>Use it when</th></tr>
+ <tr><td>Truncated SVD</td><td>The matrix is sparse, such as word counts. No centring, so sparsity is kept.</td></tr>
+ <tr><td>Non-negative matrix factorisation</td><td>Data are non-negative and parts should add up: topics in documents, spectra, purchase baskets.</td></tr>
+ <tr><td>Kernel PCA</td><td>The structure is curved and the data set is of moderate size.</td></tr>
+ <tr><td>Linear discriminant analysis</td><td>Labels exist and you want the directions that separate the classes (unit 8).</td></tr>
+ <tr><td>Autoencoder</td><td>Data are large or structured, such as images, and a non-linear compression is worth training a network (unit 19).</td></tr>
+</table>
+
+<div data-code="setup"></div>
+<div data-code="pca"></div>
+<div data-code="knn"></div>
+<div data-code="loadings"></div>
+<div data-code="embed"></div>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>Look before you model.</b> Embed a new data set and colour the map by label, source, date or batch. Batch effects, duplicates and mislabelled rows show up as islands and strays.</li>
+  <li><b>Indices from correlated indicators.</b> A dozen correlated KPIs or 30 laboratory values often reduce to two or three components. Read the loadings before naming a component, and keep the scaler and the PCA with the model.</li>
+  <li><b>Maps of text embeddings.</b> Sentence embeddings of documents, tickets or abstracts have hundreds to thousands of dimensions. A UMAP map makes a corpus browsable, and PCA shrinks vectors for cheaper similarity search.</li>
+  <li><b>Anomaly detection.</b> A row that the first k components rebuild badly does not follow the usual correlations. The reconstruction error is a simple anomaly score for sensor data or transactions.</li>
+  <li><b>Preprocessing.</b> PCA before k-nearest neighbours, clustering or a regression with many collinear features removes noise directions and speeds up everything downstream.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://scikit-learn.org/stable/modules/decomposition.html">scikit-learn user guide, <i>Decomposing signals in components</i></a> and <a href="https://scikit-learn.org/stable/modules/manifold.html"><i>Manifold learning</i></a>.</li>
+ <li><a href="https://doi.org/10.1098/rsta.2015.0202">Jolliffe and Cadima (2016), <i>Principal component analysis: a review and recent developments</i></a>.</li>
+ <li><a href="https://distill.pub/2016/misread-tsne/">Wattenberg, Viégas and Johnson (2016), <i>How to use t-SNE effectively</i></a>: interactive examples of every misreading listed above.</li>
+ <li><a href="https://www.jmlr.org/papers/v9/vandermaaten08a.html">van der Maaten and Hinton (2008), <i>Visualizing data using t-SNE</i></a>.</li>
+ <li><a href="https://arxiv.org/abs/1802.03426">McInnes, Healy and Melville (2018), <i>UMAP: uniform manifold approximation and projection for dimension reduction</i></a>, and the <a href="https://umap-learn.readthedocs.io/">umap-learn documentation</a>.</li>
+ <li><a href="https://doi.org/10.1038/s41467-019-13056-x">Kobak and Berens (2019), <i>The art of using t-SNE for single-cell transcriptomics</i></a>: practical defaults that carry over to other data.</li>
+</ul>

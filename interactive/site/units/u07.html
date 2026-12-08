@@ -1,0 +1,68 @@
+<p class="lede">k-nearest neighbours has no training step and no parameters. It predicts from the most similar stored examples. That makes it the clearest illustration of what “similar” has to mean, and of why similarity breaks down when there are many features.</p>
+<ul class="goals">
+ <li>Describe how k, the weighting and the distance metric shape a k-NN prediction</li>
+ <li>Explain the curse of dimensionality and what to do about it</li>
+ <li>Recognise where nearest-neighbour search is the right tool: similarity, imputation, retrieval</li>
+</ul>
+
+<h3>Prediction by lookup</h3>
+<p>The model is the training set itself. To predict for a new point, find the k training points closest to it. A classifier returns the majority class among them, and the vote shares serve as class probabilities. A regressor returns the mean of their target values. With distance weighting, each neighbour's vote counts in proportion to 1/distance, so closer neighbours matter more.</p>
+<pre class="f">Euclidean  d(a, b) = √ Σ<sub>j</sub> (a<sub>j</sub> − b<sub>j</sub>)²      Manhattan  d(a, b) = Σ<sub>j</sub> |a<sub>j</sub> − b<sub>j</sub>|      cosine  d(a, b) = 1 − a·b / (‖a‖ ‖b‖)</pre>
+<p>Everything depends on the distance, which is why scaling (unit 2) is not optional here. Because nothing is learned in advance, all the cost falls on prediction: a naive query compares the new point with every stored row. Tree-based indexes speed this up in a handful of dimensions. For hundreds of dimensions, as with text or image embeddings, approximate indexes such as HNSW trade a little accuracy for a large speed-up.</p>
+
+<section class="lab" data-lab="who">
+ <h4>Ask the neighbours</h4>
+ <p class="sub">Move the pointer over the map, or drag on a touch screen. The lines lead to the k nearest training birds, the outline shows how far the neighbourhood reaches, and the readout counts the votes. Data: Palmer penguins, 249 training birds, features standardised before distances are computed.</p>
+ <p class="try"><b>Try</b> the border zone around 45 mm bill length and 17 mm depth with k = 1, 5 and 15 and watch the vote change. Switch to Manhattan distance: the neighbourhood becomes a diamond and occasionally recruits different birds. With distance weighting a single very close neighbour can outvote several distant ones.</p>
+</section>
+
+<h3>Choosing k</h3>
+<p>Small k gives a flexible, noisy model; large k a smooth one that eventually predicts the majority class everywhere. The usual procedure is to cross-validate over a range of k and take a value near the top of the curve.</p>
+<figure data-fig="cvk"><figcaption><b>Five-fold cross-validated accuracy against k</b> on the 249 training birds, two bill measurements. The band is one standard error. Every k whose curve lies above the dashed line is within one standard error of the best. The curve only falls away once k approaches the size of the smallest class, 51 birds.</figcaption></figure>
+<p>Curves like this are typical: flat around the optimum. In the code below a grid search over the four-feature problem returns k = 1 as “best” with 99.2%, while every k up to 25 scores at least 98.0%. On 249 birds that difference is three birds. When the top of the curve is flat, prefer a moderate k for stability and do not read meaning into the exact maximum.</p>
+
+<h3>The curse of dimensionality</h3>
+<p>Nearest neighbours are only useful if they are actually near. In high dimensions they are not. Suppose the data are spread evenly over a unit cube with d features and you want a neighbourhood that contains 10% of the points. Its edge must have length 0.1<sup>1/d</sup>. For d = 2 that is 0.32 of each feature's range. For d = 10 it is 0.79: the “local” neighbourhood spans four fifths of every feature. At the same time all pairwise distances become similar, so the nearest neighbour is hardly closer than the farthest.</p>
+<p>A second effect is more mundane and more common. k-NN gives every feature the same say in the distance. Irrelevant features add noise to every distance, and enough of them bury the signal.</p>
+
+<section class="lab" data-lab="curse">
+ <h4>Bury four good features under noise</h4>
+ <p class="sub">The four real penguin measurements predict the species almost perfectly. The slider appends columns of random numbers. The lower chart shows the distances from one test bird to all training birds, each divided by their mean. Data: Palmer penguins; <b>the added columns are simulated noise</b>. Accuracy is the average of three noise draws on the 84 test birds.</p>
+ <p class="try"><b>Try</b> 0, 20 and 200 noise columns. Accuracy falls towards the majority-class rate, and the distance histogram collapses into a narrow spike: every bird is about equally far away, so “nearest” has lost its meaning.</p>
+</section>
+<p>The remedies all restore a space in which distance is meaningful: remove irrelevant features, project onto a few informative directions (unit 17), or use an embedding trained so that similar items lie close together. A model with weights, such as logistic regression, has a built-in defence that k-NN lacks: it can learn a weight near zero for a useless feature.</p>
+
+<h3>Tune it</h3>
+<table class="t">
+ <tr><th>Setting</th><th>What it does</th><th>How to search</th></tr>
+ <tr><td><code>n_neighbors</code></td><td>Flexibility. Small k: low bias, high variance.</td><td>Roughly logarithmic grid from 1 to about √n; pick a moderate value on the plateau.</td></tr>
+ <tr><td><code>weights</code></td><td><code>"distance"</code> lets close neighbours dominate; reduces the sensitivity to k.</td><td>Try both.</td></tr>
+ <tr><td><code>p</code> / <code>metric</code></td><td>Shape of the neighbourhood. Manhattan is less dominated by one large difference; cosine ignores vector length.</td><td>Euclidean for scaled numeric data, cosine for embeddings.</td></tr>
+ <tr><td>Scaling and feature set</td><td>Decide what “near” means. Usually matter more than k.</td><td>Standardise in the pipeline; remove or down-weight uninformative features.</td></tr>
+</table>
+
+<div data-code="setup"></div>
+<div data-code="grid"></div>
+<div data-code="noise"></div>
+<div data-code="reg"></div>
+<p>The regression result is worth a second look. Distance-weighted 5-NN predicts solubility with an RMSE of 0.89, close to the random forest of unit 6 (0.86) and far ahead of ridge regression (1.19). Molecules with similar descriptors have similar solubility, and averaging over similar molecules is all k-NN does.</p>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>“Find cases like this one.”</b> Similar patients, similar customers, similar compounds, similar past incidents. The neighbours themselves are the explanation, which makes k-NN easy to defend in front of domain experts.</li>
+  <li><b>Retrieval for language models.</b> Retrieval-augmented generation embeds documents and the question as vectors and returns the nearest documents by cosine distance. That is k-NN with an approximate index, and its quality depends on whether the embedding puts relevant text close together.</li>
+  <li><b>Imputation.</b> <code>KNNImputer</code> fills a missing value with the average of that feature among the most similar complete rows, which respects correlations that a global median ignores.</li>
+  <li><b>Anomaly scores.</b> The distance to the k-th nearest neighbour is a simple outlier score: points in sparse regions have none close by.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://hastie.su.domains/ElemStatLearn/">Hastie, Tibshirani and Friedman</a>, sections 2.3 and 2.5: nearest neighbours and the curse of dimensionality, including the hypercube argument.</li>
+ <li><a href="https://doi.org/10.1007/3-540-49257-7_15">Beyer, Goldstein, Ramakrishnan and Shaft (1999), <i>When is “nearest neighbor” meaningful?</i></a>: the distance-concentration result.</li>
+ <li><a href="https://arxiv.org/abs/1603.09320">Malkov and Yashunin (2018), <i>Efficient and robust approximate nearest neighbor search using hierarchical navigable small world graphs</i></a>: the HNSW index behind most vector databases.</li>
+ <li><a href="https://scikit-learn.org/stable/modules/neighbors.html">scikit-learn user guide, <i>Nearest neighbors</i></a>.</li>
+</ul>

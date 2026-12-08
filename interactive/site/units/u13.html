@@ -1,0 +1,90 @@
+<p class="lede">Tuning is an optimisation problem with an expensive and noisy objective: every evaluation is a cross-validation. The strategies differ in how they spend a fixed budget of evaluations. The last step, an honest score for the tuned model, is the one most often skipped.</p>
+<ul class="goals">
+ <li>Design a search space: which settings, which ranges, which scale</li>
+ <li>Choose between grid, random, Bayesian and early-stopping searches for a given budget</li>
+ <li>Report the performance of a tuned model without fooling yourself</li>
+</ul>
+
+<h3>The search space comes first</h3>
+<p>A good search over a bad space finds a bad model. Four decisions matter more than the choice of algorithm.</p>
+<ul>
+ <li><b>Search few settings.</b> Each family has two to five that matter; the “Tune it” tables of units 3 to 12 name them. Leave the rest at their defaults.</li>
+ <li><b>Use a logarithmic scale</b> wherever the effect is multiplicative: learning rates, penalties, C, γ, leaf sizes. The step from 0.001 to 0.01 matters as much as the step from 0.1 to 1.</li>
+ <li><b>Make the ranges wide.</b> If the best value sits at the edge of the range, the range was too narrow: widen it and search again.</li>
+ <li><b>Do not search what early stopping can set.</b> The number of trees or epochs is found for free by monitoring validation error (units 12 and 19).</li>
+</ul>
+<div class="scroll"><table class="t">
+ <tr><th>Model</th><th>Settings to search</th><th>Scale and typical range</th></tr>
+ <tr><td>Ridge, lasso, logistic regression</td><td>penalty strength</td><td>log, 10⁻⁴ to 10⁴</td></tr>
+ <tr><td>SVM with RBF kernel</td><td><code>C</code>, <code>gamma</code></td><td>log, 10⁻² to 10³ and 10⁻⁵ to 1</td></tr>
+ <tr><td>Random forest</td><td><code>max_features</code>, <code>min_samples_leaf</code></td><td>linear 0.2 to 1; log 1 to 50</td></tr>
+ <tr><td>Gradient boosting</td><td>learning rate, leaves, smallest leaf, L2, column sampling</td><td>log 0.01 to 0.3; log 8 to 256; log 5 to 200; log 10⁻³ to 10; linear 0.5 to 1</td></tr>
+ <tr><td>Neural network</td><td>learning rate, weight decay, width, dropout</td><td>log 10⁻⁵ to 10⁻¹; log 10⁻⁶ to 10⁻²; powers of two; linear 0 to 0.5</td></tr>
+</table></div>
+
+<h3>Four ways to spend a budget</h3>
+<ul>
+ <li><b>Grid search</b> evaluates every combination of a few values per setting. The cost grows as k<sup>d</sup> for d settings, and however many trials you run, each setting is only ever tried at k values.</li>
+ <li><b>Random search</b> draws every setting independently for every trial. With n trials each setting is tried at n different values. When only one or two of the settings really matter, which is the usual case, that covers them far better than a grid of the same size. Sixty random trials land in the best 5% of the space with probability 1 − 0.95⁶⁰ ≈ 95%.</li>
+ <li><b>Bayesian optimisation</b> fits a cheap surrogate model to the trials seen so far and chooses the next trial where the surrogate predicts a good value or is very uncertain. It needs fewer trials and is worth its overhead when one evaluation takes minutes.</li>
+ <li><b>Early-stopping searches</b> (successive halving, Hyperband, ASHA) give many candidates a small training budget and continue only the promising ones.</li>
+</ul>
+
+<section class="lab" data-lab="search" data-wide>
+ <h4>Three searchers on a real tuning landscape</h4>
+ <p class="sub">Each cell is one configuration of histogram gradient boosting with 200 trees; its value is the 3-fold cross-validated RMSE in thousand dollars. All 441 cells were computed beforehand, so the searchers can be compared with the true optimum. Numbers in the cells give the order of evaluation. Data: California housing, 8,000 districts; computed with scikit-learn.</p>
+ <p class="try"><b>Try</b> each strategy with 9, 16 and 36 evaluations and compare the three “typical result” tiles. The grid is the best of the three at 9 evaluations on the first landscape and the worst at 16: it depends on whether its lines happen to cross the valley. Random search varies a lot from run to run. The Bayesian search is the most dependable and the only one that reliably reaches the optimum at 36. Then reveal the landscape: the valley is broad, which is why all three end within about one percent of the best value.</p>
+</section>
+
+<h3>Successive halving: stop the losers early</h3>
+<p>Boosted trees and networks are trained step by step, and a hopeless configuration usually looks hopeless early. Successive halving starts many candidates on a small budget, keeps the best third, triples their budget, and repeats. The risk is built into the idea: a candidate that learns slowly but ends best, typically one with a low learning rate, can be eliminated in the first round.</p>
+
+<section class="lab" data-lab="halving">
+ <h4>Twenty-seven candidates, three rounds of elimination</h4>
+ <p class="sub">Validation RMSE of boosted models with random settings after 22, 67, 200 and 600 trees. After each round only the best third continues, with three times as many trees. Dashed lines show what the eliminated candidates would have done. Data: California housing; 81 configurations computed with scikit-learn, 27 drawn per run.</p>
+ <p class="try"><b>Try</b> the three first-round budgets. Starting at 22 trees costs 15% of a full evaluation and almost never keeps the candidate that is best at 600 trees: the low learning rates that win in the end look hopeless that early. Starting at 200 trees finds the best candidate nearly every time and still saves a third of the work. The right starting budget is not known in advance, which is why Hyperband runs several of these brackets side by side.</p>
+</section>
+
+<h3>An honest number for the tuned model</h3>
+<p>A search returns the configuration with the best validation score. That score is the best of many noisy numbers, so it is too good: choosing the best score also chooses favourable noise. The bias grows with the number of configurations tried and with the noise of each score, so it is worst on small data.</p>
+<figure data-fig="optimism"><figcaption><b>The more configurations you try, the more the winner's score flatters it.</b> Random search with 300 training and 100 validation districts. The true error of every fitted model is measured on 8,000 other districts. With one configuration the validation score is unbiased. After 150 it understates the true error by seven thousand dollars, and the true error of the winner stopped improving after about a dozen trials. Averages over 20 samples; California housing, computed with scikit-learn.</figcaption></figure>
+<p>There are two clean ways out. Keep a test set that the search never sees and score the final model on it once. Or use <b>nested cross-validation</b>: an outer loop splits the data, and the entire search runs inside each outer training part. The outer scores then estimate how the whole procedure, search included, performs on new data. In the code below the search reports 53.7 for its winner, and the outer folds measure 55.4 for the same procedure.</p>
+
+<h3>Which strategy when</h3>
+<table class="t">
+ <tr><th>Situation</th><th>Strategy</th><th>Tools</th></tr>
+ <tr><td>One or two settings, cheap model</td><td>Grid</td><td><code>GridSearchCV</code>, <code>RidgeCV</code>, <code>LassoCV</code></td></tr>
+ <tr><td>Three or more settings, evaluations take seconds</td><td>Random search, 30 to 100 trials</td><td><code>RandomizedSearchCV</code> with <code>loguniform</code></td></tr>
+ <tr><td>Evaluations take minutes, budget of 20 to 200 trials</td><td>Bayesian optimisation</td><td>Optuna (TPE), scikit-optimize, Ax</td></tr>
+ <tr><td>Iterative models, large spaces</td><td>Successive halving or Hyperband, often combined with a Bayesian sampler</td><td><code>HalvingRandomSearchCV</code>, Optuna pruners, Ray Tune</td></tr>
+ <tr><td>No time to design a space</td><td>An AutoML library as a strong baseline</td><td>AutoGluon, FLAML</td></tr>
+</table>
+
+<div data-code="setup"></div>
+<div data-code="grid"></div>
+<div data-code="random"></div>
+<div data-code="halving"></div>
+<div data-code="optuna"></div>
+<div data-code="nested"></div>
+<p>Put the outputs side by side. The default settings score 54.7; grid, random and Bayesian search with 81 trials each reach 53.3 to 53.7. On this problem a sensible grid is as good as random search: the textbook advantage of random search needs a setting whose best value falls between the grid lines, and here the valley is wide. Tuning buys about 2% here, which is typical when the defaults are well chosen, and less than the gap between a forest and boosting in unit 12 or between descriptors in unit 6. Successive halving used 15% of the trees and ended at 55.1, slightly worse than the defaults, for the reason shown in the second lab. The test RMSE of every tuned model is lower than its cross-validated score because the final model is refitted on all 4,000 rows while each fold trains on 2,667, and because this test set happens to be a little easier; the comparison that matters is between the inner and the outer cross-validation.</p>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>Set the budget by the value of the gain.</b> Two percent on a pricing or risk model that scores millions of cases can justify a night of compute. On an exploratory model, a forest with defaults and an hour saved is the better trade.</li>
+  <li><b>Boosting and networks: a Bayesian sampler with pruning.</b> A hundred trials overnight with early stopping inside each trial is the standard recipe. Record every trial with its settings, score and duration.</li>
+  <li><b>Tune the pipeline, not only the model.</b> Imputation strategy, feature selection and the model's settings interact. Putting all of them in one search space is easy once they live in one pipeline (unit 2).</li>
+  <li><b>Never report the search's own best score as the expected performance.</b> Report the nested estimate or the untouched test set, and say how many configurations were tried.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://www.jmlr.org/papers/v13/bergstra12a.html">Bergstra and Bengio (2012), <i>Random search for hyper-parameter optimization</i></a>: why random beats grid when few settings matter.</li>
+ <li><a href="https://arxiv.org/abs/1603.06560">Li, Jamieson, DeSalvo, Rostamizadeh and Talwalkar (2018), <i>Hyperband: a novel bandit-based approach to hyperparameter optimization</i></a>.</li>
+ <li><a href="https://arxiv.org/abs/1907.10902">Akiba, Sano, Yanase, Ohta and Koyama (2019), <i>Optuna: a next-generation hyperparameter optimization framework</i></a>.</li>
+ <li><a href="https://www.jmlr.org/papers/v11/cawley10a.html">Cawley and Talbot (2010), <i>On over-fitting in model selection and subsequent selection bias in performance evaluation</i></a>: the case for nested cross-validation.</li>
+ <li><a href="https://scikit-learn.org/stable/modules/grid_search.html">scikit-learn user guide, <i>Tuning the hyper-parameters of an estimator</i></a>.</li>
+</ul>

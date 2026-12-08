@@ -1,0 +1,98 @@
+<p class="lede">Boosting builds a model in small steps. Each new tree is fitted to the errors the model still makes and is added with a small weight. With histograms and early stopping this became the reference method for tabular data, the one every newer approach is measured against.</p>
+<ul class="goals">
+ <li>Describe gradient boosting as stagewise fitting of residuals, and say how it differs from a random forest</li>
+ <li>Trade the learning rate against the number of trees, and let early stopping choose the latter</li>
+ <li>Map the main settings across scikit-learn, LightGBM and XGBoost</li>
+</ul>
+
+<h3>Fit what is left</h3>
+<pre class="f">F<sub>0</sub>(x) = mean of y
+for m = 1 … M:     r<sub>i</sub> = y<sub>i</sub> − F<sub>m−1</sub>(x<sub>i</sub>)                residuals of the current model
+                   h<sub>m</sub> = a small tree fitted to (x<sub>i</sub>, r<sub>i</sub>)
+                   F<sub>m</sub>(x) = F<sub>m−1</sub>(x) + ν · h<sub>m</sub>(x)         ν = learning rate, typically 0.03 to 0.1</pre>
+<p>Each tree is weak, a few leaves only, and each step is deliberately too small. Hundreds of small corrections add up to a flexible function. For squared error the quantity to fit is the plain residual. For other losses it is the negative gradient of the loss with respect to the current prediction, which is where the name comes from: for log-loss the “residual” is y − p, for a quantile loss it is a constant push up or down.</p>
+<table class="t">
+ <tr><th></th><th>Random forest</th><th>Gradient boosting</th></tr>
+ <tr><td>Trees</td><td>deep, grown independently</td><td>shallow, grown one after another</td></tr>
+ <tr><td>Each tree fits</td><td>the target, on a bootstrap sample</td><td>the current errors of the ensemble</td></tr>
+ <tr><td>Mainly reduces</td><td>variance</td><td>bias</td></tr>
+ <tr><td>Adding trees</td><td>never hurts</td><td>eventually overfits; needs early stopping</td></tr>
+ <tr><td>Tuning</td><td>forgiving</td><td>rewards care</td></tr>
+</table>
+
+<section class="lab" data-lab="stages">
+ <h4>Boosting, one tree at a time</h4>
+ <p class="sub">Daily bike rentals against temperature in 2012. The upper chart shows the model after m trees. The middle chart shows what is left over, the residuals, and the next tree that will be fitted to them. Data: Capital Bikeshare; 256 days for fitting, 110 for validation.</p>
+ <p class="try"><b>Try</b> stepping from 0 to 5 trees with a learning rate of 0.1 and watch the residual cloud flatten step by step. Then press Play. With a learning rate of 1.0 the fit races ahead and the validation error turns upward within a handful of trees; with 0.03 it needs hundreds of trees to get to the same place.</p>
+</section>
+
+<h3>Learning rate and number of trees are one decision</h3>
+<p>A smaller learning rate needs more trees to reach the same training error, and it usually reaches a slightly better validation error on the way, because many small steps average out the noise in each individual tree. Too many trees overfit at any learning rate. In practice you do not tune the number of trees at all: fix the learning rate, allow a generous number of trees, and stop when the validation error has not improved for a while.</p>
+
+<section class="lab" data-lab="lr">
+ <h4>Fifteen boosting runs on the housing data</h4>
+ <p class="sub">Validation RMSE in thousand dollars while histogram gradient boosting adds trees, for five learning rates and three tree sizes. The marker shows where early stopping would end the selected run. Data: California housing, 13,209 districts for fitting and 3,303 for validation; computed with scikit-learn.</p>
+ <p class="try"><b>Try</b> the learning rates from 1.0 down to 0.01 with 31 leaves. At 1.0 the best model has 14 trees and is poor. At 0.1 it has 719 trees, at 0.03 it has 2,814 and is a little better again. Then switch to 127 leaves: larger trees learn faster and start overfitting sooner.</p>
+</section>
+
+<h3>What modern libraries add</h3>
+<p>The algorithm above dates from 2001. Four engineering ideas turned it into the tool people use.</p>
+<ul>
+ <li><b>Histograms.</b> Each feature is binned once into at most 255 buckets. Finding a split then means scanning bins, not sorted rows, which is ten to a hundred times faster on large data.</li>
+ <li><b>Native handling of gaps and categories.</b> Each split learns which side missing values go to. Categorical features are split by grouping levels, without one-hot encoding.</li>
+ <li><b>Second-order steps and explicit penalties.</b> Leaf values use the curvature of the loss as well as its gradient, with an L2 penalty on leaf values and a minimum gain per split.</li>
+ <li><b>Leaf-wise growth.</b> Always split the leaf with the largest gain, up to a maximum number of leaves. Trees become unbalanced and reach low loss with fewer leaves than level-by-level growth.</li>
+</ul>
+<div class="scroll"><table class="t">
+ <tr><th>Role</th><th>scikit-learn HistGradientBoosting</th><th>LightGBM</th><th>XGBoost</th></tr>
+ <tr><td>Step size</td><td><code>learning_rate</code></td><td><code>learning_rate</code></td><td><code>learning_rate</code></td></tr>
+ <tr><td>Number of trees</td><td><code>max_iter</code></td><td><code>n_estimators</code></td><td><code>n_estimators</code></td></tr>
+ <tr><td>Tree size</td><td><code>max_leaf_nodes</code>, <code>max_depth</code></td><td><code>num_leaves</code>, <code>max_depth</code></td><td><code>max_leaves</code>, <code>max_depth</code></td></tr>
+ <tr><td>Smallest leaf</td><td><code>min_samples_leaf</code></td><td><code>min_child_samples</code></td><td><code>min_child_weight</code></td></tr>
+ <tr><td>L2 penalty on leaf values</td><td><code>l2_regularization</code></td><td><code>reg_lambda</code></td><td><code>reg_lambda</code></td></tr>
+ <tr><td>Column sampling</td><td><code>max_features</code></td><td><code>colsample_bytree</code></td><td><code>colsample_bytree</code></td></tr>
+ <tr><td>Row sampling</td><td>not available</td><td><code>subsample</code> with <code>subsample_freq</code></td><td><code>subsample</code></td></tr>
+ <tr><td>Early stopping</td><td><code>early_stopping</code>, <code>n_iter_no_change</code></td><td><code>early_stopping</code> callback</td><td><code>early_stopping_rounds</code></td></tr>
+</table></div>
+
+<figure data-fig="compare"><figcaption><b>Test RMSE on 4,128 held-out California districts, thousand dollars.</b> The three boosting libraries are within a thousand dollars of each other; the choice between them is a matter of tooling. All are clearly ahead of the forest, and the forest far ahead of the linear model.</figcaption></figure>
+
+<div class="note"><p><b>State of the field, December 2026.</b> For about a decade boosted trees were the most accurate off-the-shelf models for tables. That position is now contested by <b>tabular foundation models</b>: transformers pretrained on millions of synthetic tables that take your training rows as context and predict in one forward pass, without fitting or tuning. The <a href="https://arxiv.org/abs/2506.16791">TabArena benchmark</a> found in 2025 that boosted trees were still strong contenders while foundation models led on small datasets. The authors of <a href="https://arxiv.org/abs/2605.13986">TabPFN-3</a> reported in May 2026 that it beats boosted trees tuned for eight hours on datasets of up to a million rows; version 3.5 followed in September and a hosted version 4 in December.</p><p>Read these as results on benchmark tables, partly reported by the model developers. Boosted trees keep practical advantages: they run on a CPU, predict in microseconds, scale to any table size, accept monotonic constraints, and have mature tooling. The sensible habit today is to try both under your own validation scheme (unit 6) and let the split design, not the leaderboard, decide.</p></div>
+
+<h3>Tune it</h3>
+<table class="t">
+ <tr><th>Step</th><th>Setting</th><th>Range</th></tr>
+ <tr><td>1</td><td>Learning rate 0.05 to 0.1 with early stopping. The number of trees follows.</td><td>Stop after 50 rounds without improvement; allow several thousand trees.</td></tr>
+ <tr><td>2</td><td>Tree size and smallest leaf: the main control of flexibility.</td><td>15 to 127 leaves or depth 3 to 8; 10 to 100 rows per leaf.</td></tr>
+ <tr><td>3</td><td>Column and row sampling: decorrelates trees as in a forest.</td><td>0.5 to 1.0 each.</td></tr>
+ <tr><td>4</td><td>L2 penalty on leaf values.</td><td>0 to 10, logarithmic.</td></tr>
+ <tr><td>5</td><td>For the final model, divide the learning rate by two or three and refit with early stopping.</td><td>A small, reliable gain at the price of training time.</td></tr>
+</table>
+<p>Unit 13 searches exactly these settings with different strategies and compares what each finds for the same budget.</p>
+
+<div data-code="setup"></div>
+<div data-code="scratch"></div>
+<div data-code="early"></div>
+<div data-code="libs"></div>
+<div data-code="compare"></div>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>Mid-sized to large business tables.</b> Churn, credit risk, pricing, lead scoring, demand per product and week with calendar and lag features (unit 18). Mixed feature types, gaps and non-linear interactions are what boosted trees are built for.</li>
+  <li><b>Intervals instead of point forecasts.</b> Fit the same model with a quantile loss at 0.1 and 0.9 to get a band that widens where the data are noisy, for example for stock planning.</li>
+  <li><b>Constraints that encode common sense.</b> A monotonic constraint guarantees that the predicted demand never rises with price, or that risk never falls with an additional risk factor, whatever the noise in the data suggests.</li>
+  <li><b>Where to look elsewhere.</b> A few hundred rows: a linear model, or a tabular foundation model. Raw images, text or audio: neural networks (unit 19). Targets with a trend beyond the training range: trees cannot extrapolate.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://doi.org/10.1214/aos/1013203451">Friedman (2001), <i>Greedy function approximation: a gradient boosting machine</i></a>: the algorithm in the first lab.</li>
+ <li><a href="https://arxiv.org/abs/1603.02754">Chen and Guestrin (2016), <i>XGBoost: a scalable tree boosting system</i></a>; <a href="https://papers.nips.cc/paper/6907-lightgbm-a-highly-efficient-gradient-boosting-decision-tree">Ke et al. (2017), <i>LightGBM</i></a>; <a href="https://arxiv.org/abs/1706.09516">Prokhorenkova et al. (2018), <i>CatBoost</i></a>.</li>
+ <li><a href="https://arxiv.org/abs/2207.08815">Grinsztajn, Oyallon and Varoquaux (2022), <i>Why do tree-based models still outperform deep learning on typical tabular data?</i></a></li>
+ <li><a href="https://arxiv.org/abs/2506.16791">Erickson et al. (2025), <i>TabArena: a living benchmark for machine learning on tabular data</i></a>, and <a href="https://arxiv.org/abs/2605.13986">Grinsztajn et al. (2026), <i>TabPFN-3: technical report</i></a>.</li>
+ <li><a href="https://scikit-learn.org/stable/modules/ensemble.html#histogram-based-gradient-boosting">scikit-learn user guide, <i>Histogram-based gradient boosting</i></a>.</li>
+</ul>

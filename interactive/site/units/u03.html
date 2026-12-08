@@ -1,0 +1,77 @@
+<p class="lede">Linear regression is the reference model for numeric targets: one bowl-shaped loss, one exact solution, coefficients you can read. It is also where the regression metrics are easiest to understand.</p>
+<ul class="goals">
+ <li>Explain least squares as minimising squared residuals, and say what a coefficient means</li>
+ <li>Choose between MAE, RMSE, median error and R² for a given purpose</li>
+ <li>Read a residual plot and spot what the model is missing</li>
+</ul>
+
+<h3>Least squares: the line with the smallest squared residuals</h3>
+<p>The model predicts a weighted sum of the features, ŷ = b + w<sub>1</sub>x<sub>1</sub> + … + w<sub>p</sub>x<sub>p</sub>. For each training row the <b>residual</b> is what the prediction missed, e<sub>i</sub> = y<sub>i</sub> − ŷ<sub>i</sub>. Least squares chooses the weights that make the sum of squared residuals as small as possible.</p>
+<pre class="f">minimise  Σ<sub>i</sub> (y<sub>i</sub> − b − w·x<sub>i</sub>)²        solution  w = (XᵀX)<sup>−1</sup> Xᵀy</pre>
+<p>The loss is a quadratic bowl in the weights. It has exactly one minimum and a closed-form solution, so there is nothing to tune and nothing random about the fit. Squaring has two consequences that matter later. The fitted line estimates the conditional <b>mean</b> of y, and large residuals count far more than small ones.</p>
+
+<section class="lab" data-lab="fit">
+ <h4>Fit the line yourself, then let least squares do it</h4>
+ <p class="sub">Disease progression after one year against body-mass index for the 353 training patients. The vertical segments are the residuals. The second chart shows the error as a function of the slope: the bowl you are moving in. Data: diabetes study of Efron et al.</p>
+ <p class="try"><b>Try</b> to reach the lowest RMSE by hand, then press the button. Notice how flat the bowl is near its bottom: slopes from 9 to 12 are almost equally good, which is why a coefficient comes with an uncertainty.</p>
+</section>
+
+<h3>Reading coefficients, and when not to</h3>
+<p>With several features a coefficient is the expected change in the target for a one-unit change in that feature <i>while the other features stay fixed</i>. To compare coefficients, standardise the features first; each coefficient then refers to one standard deviation of its feature.</p>
+<figure data-fig="coef"><figcaption><b>Standardised coefficients with 95% bootstrap intervals</b> (1,000 resamples of the training patients). BMI and s5 are clearly positive. s1 and s2 are correlated at 0.89: their coefficients point in opposite directions and both intervals include zero.</figcaption></figure>
+<p>The s1/s2 pair shows the limit of interpretation. Two features that move together can trade weight against each other without changing the predictions much. The fitted model predicts well, but the statement “s1 lowers progression” is not supported. Regularisation (unit 4) and the tools of unit 15 deal with this. The general rule: a linear model's <b>predictions</b> are stable under collinearity, its <b>coefficients</b> are not.</p>
+
+<h3>Four metrics answer four different questions</h3>
+<div class="scroll"><table class="t">
+ <tr><th>Metric</th><th>Definition</th><th>What it rewards</th><th>Use it when</th></tr>
+ <tr><td>MAE</td><td>mean of |e|</td><td>Every unit of error counts the same. The constant that minimises it is the median.</td><td>You want the typical miss in the target's own unit.</td></tr>
+ <tr><td>RMSE</td><td>√ mean of e²</td><td>Large misses count disproportionately. The constant that minimises it is the mean.</td><td>One big error is worse than several small ones.</td></tr>
+ <tr><td>Median AE</td><td>median of |e|</td><td>Ignores the worst half entirely.</td><td>The data contain gross errors you do not want to chase.</td></tr>
+ <tr><td>R²</td><td>1 − Σe² / Σ(y − ȳ)²</td><td>Improvement over predicting the mean. 1 is perfect, 0 equals the baseline, negative is worse than the baseline.</td><td>Comparing models on one dataset. It is not comparable across datasets with different spread.</td></tr>
+ <tr><td>MAPE</td><td>mean of |e / y|</td><td>Relative error. Explodes when y is near zero and punishes over-prediction more than under-prediction.</td><td>Strictly positive targets on very different scales, with care.</td></tr>
+</table></div>
+
+<section class="lab" data-lab="metrics">
+ <h4>One wrong value, four reactions</h4>
+ <p class="sub">Predicted against actual progression for the 89 test patients. The slider adds a recording error to a single patient's measured value. Data: diabetes study; <b>the added error is simulated</b>.</p>
+ <p class="try"><b>Try</b> an error of 300. RMSE rises by about a fifth, MAE by a few points, and the median error does not move at all. Then switch models and check that all four metrics agree on the ranking: when they disagree, the choice of metric is a business decision.</p>
+</section>
+
+<figure data-fig="resid"><figcaption><b>Residuals against predictions for the ten-feature model, training patients.</b> A good fit leaves a structureless band of constant width around zero. Here the width changes: the residuals have a standard deviation of 35 for the lowest predictions and 65 for predictions between 150 and 200 (orange bars). A single RMSE for everyone overstates the error for low-risk patients and understates it in the middle of the range.</figcaption></figure>
+<p>Look for three things in a residual plot. A curve means a non-linear effect the model cannot express. A band that changes width means the error depends on the prediction; when it widens steadily, modelling log y often helps. Isolated points far from the band are candidates for data errors.</p>
+
+<h3>What there is to tune</h3>
+<table class="t">
+ <tr><th>Choice</th><th>Effect</th><th>How to decide</th></tr>
+ <tr><td>Feature set and transformations</td><td>Polynomial terms, interactions and logs of skewed features add flexibility.</td><td>Cross-validation; unit 4 shows how fast this overfits.</td></tr>
+ <tr><td>Target transformation</td><td>Fitting log y models multiplicative effects and stabilises a funnel-shaped residual plot.</td><td>Residual plot; <code>TransformedTargetRegressor</code> keeps predictions in original units.</td></tr>
+ <tr><td>Loss</td><td>Huber loss limits the pull of outliers; quantile loss predicts a chosen percentile instead of the mean.</td><td>By the cost of errors; <code>HuberRegressor</code>, <code>QuantileRegressor</code>.</td></tr>
+ <tr><td>Penalty strength</td><td>Shrinks coefficients to trade variance for bias.</td><td>Unit 4.</td></tr>
+</table>
+
+<div data-code="setup"></div>
+<div data-code="one"></div>
+<div data-code="full"></div>
+<div data-code="metrics"></div>
+<div data-code="outlier"></div>
+<div data-code="cv"></div>
+<p>Compare the last two outputs. The single test split gave R² = 0.33; ten folds give 0.46 on average with a range from 0.23 to 0.69. The model did not change. With 442 patients, any single split is a noisy estimate, which is the subject of unit 6.</p>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>Start every regression project with it.</b> A linear model trains in milliseconds and needs no tuning. Its cross-validated error is the bar a gradient-boosted model has to clear, and on small or noisy data it often is not cleared by much.</li>
+  <li><b>Report errors in the unit of the decision.</b> “Typically off by 46 points on a scale from 25 to 346” is a statement a clinician or planner can act on. “R² of 0.33” is not.</li>
+  <li><b>Use log–log models for elasticities.</b> Regressing log quantity on log price gives a coefficient that reads directly as “percent change in quantity per percent change in price”. Whether that is causal depends on how the prices were set, not on the regression.</li>
+  <li><b>Watch the mean residual in production.</b> A mean that drifts away from zero is the earliest sign that the relationship has shifted and the model needs refitting.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://www.statlearning.com/">James, Witten, Hastie, Tibshirani and Taylor, <i>An Introduction to Statistical Learning</i></a>, chapter 3: linear regression with the questions a practitioner asks.</li>
+ <li><a href="https://scikit-learn.org/stable/modules/model_evaluation.html#regression-metrics">scikit-learn user guide, <i>Regression metrics</i></a>: exact definitions of every scorer used here.</li>
+ <li><a href="https://doi.org/10.1214/009053604000000067">Efron, Hastie, Johnstone and Tibshirani (2004), <i>Least angle regression</i></a>: the paper that introduced the diabetes data.</li>
+</ul>

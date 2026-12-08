@@ -1,0 +1,84 @@
+<p class="lede">Every score in this course is an estimate, and an estimate has an error bar. This unit is about how to design the validation so that the number means what you think it means, and how to tell how far it can be trusted.</p>
+<ul class="goals">
+ <li>Explain what k-fold cross-validation estimates and how noisy that estimate is</li>
+ <li>Read a learning curve and decide whether more data or a different model is needed</li>
+ <li>Pick a split design that matches how the model will be used: random, grouped or by time</li>
+</ul>
+
+<h3>Three reasons a score is uncertain</h3>
+<p>The validation rows are a sample, so a different sample gives a different score. The training rows are a sample too, so a different sample gives a different model. And when you choose the best of several models, you also choose the one whose noise happened to be favourable. Unit 13 deals with the third effect. This unit deals with the first two.</p>
+
+<h3>Cross-validation lets every row do both jobs</h3>
+<p>Hold-out validation spends a fifth of the data on scoring and never trains on it. K-fold cross-validation cuts the data into K parts, trains K times on K − 1 parts, and scores each model on the part it did not see. Every row is used for validation exactly once and for training K − 1 times.</p>
+<pre class="f">CV score = (1/K) Σ<sub>k</sub> loss( rows of fold k ; model trained without fold k )</pre>
+<p>What this estimates is the performance of the <b>procedure</b> (preparation, model and settings) on new data, when trained on about (K − 1)/K of your rows. The model you finally deploy is refitted on all rows.</p>
+
+<section class="lab" data-lab="schemes">
+ <h4>Five validation schemes against the truth</h4>
+ <p class="sub">An experiment with a known answer. Take a small sample of California districts, estimate the error of a ridge regression by the chosen scheme, then compare with the true error of that model on 8,000 districts it never saw. Repeat 300 times. The histogram shows estimate minus truth. Data: California housing; computed beforehand.</p>
+ <p class="try"><b>Try</b> hold-out against 5-fold at 100 districts: the spread halves. Then compare 5-fold, 10-fold, repeated and leave-one-out: for this stable model they are nearly identical, because what remains is the luck of which 100 districts you were given. Only more data narrows it.</p>
+</section>
+
+<p>Three findings from this experiment carry over to most projects. A single hold-out split is about twice as noisy as k-fold on the same data. Beyond five folds the gain is small for a stable model; repeats and leave-one-out help mainly when the model itself is unstable, as single trees are. And the standard error computed from the spread of the fold scores is too small on small data: at 100 districts it averages $6.9k while the actual spread of the 5-fold estimate is $8.9k, because the folds share most of their training rows and are not independent.</p>
+
+<h3>Learning curves: limited by data, or by the model?</h3>
+<p>A learning curve refits the model on growing subsets of the training data and plots training and validation error against the number of rows. Its shape answers a practical question before you spend money on more data.</p>
+
+<section class="lab" data-lab="curve">
+ <h4>Would more molecules help?</h4>
+ <p class="sub">Predicting aqueous solubility (log mol/L) from six structural descriptors. Lines are averages over 20 random 80/20 splits, bands show one standard deviation. The dashed line is the error of Delaney's published four-parameter equation on the same molecules. Data: ESOL, 1,128 molecules; computed with scikit-learn.</p>
+ <p class="try"><b>Try</b> both models. Ridge: the two curves have met, so the model has learned all it can express and more data will not help. Forest: a wide gap and a validation curve that is still falling, so more molecules would pay off.</p>
+</section>
+
+<table class="t">
+ <tr><th>Shape</th><th>Diagnosis</th><th>What helps</th></tr>
+ <tr><td>Curves have converged at a high error</td><td>Bias-limited (underfitting)</td><td>A more flexible model or better features. More rows do not help.</td></tr>
+ <tr><td>Large gap, validation curve still falling</td><td>Variance-limited (overfitting)</td><td>More rows, stronger regularisation, or averaging.</td></tr>
+ <tr><td>Curves have converged at a low error</td><td>Near the noise floor</td><td>Nothing in the model. Better measurements or new features only.</td></tr>
+</table>
+<p>The dashed line makes a point about features. Delaney's equation is a linear model with four terms, one of them a computed octanol–water partition coefficient, and it reaches an RMSE of 0.91. A 200-tree forest on six generic descriptors needs 900 molecules to get to 0.86. A feature that encodes the right chemistry is worth more than a larger model.</p>
+
+<h3>The split has to match the deployment</h3>
+<p>Random shuffling assumes that the rows are independent and that the future looks like the past. When either assumption fails, shuffled cross-validation answers a question nobody asked.</p>
+<figure data-fig="splits"><figcaption><b>Three split designs.</b> Yellow is validated, grey is trained on, white is unused. K-fold rotates through shuffled rows. Group k-fold keeps all rows of one entity (a patient, a customer, a chemical scaffold) on the same side. A time-series split always trains on the past and validates on what came next.</figcaption></figure>
+<p>The bank-marketing data shows what is at stake. The file is sorted by date and the share of successful calls rose from 3% in the first fifth of the campaign to 32% in the last. Shuffled 5-fold cross-validation reports a ROC AUC of 0.80. Training on the past and testing on the future gives 0.57. Both numbers are correct. They answer different questions: “how well can the model fill gaps inside the period?” and “how well will it work next quarter?”. Only the second matters for a campaign that has not happened yet.</p>
+
+<h3>Intervals and comparisons</h3>
+<p>For a single test score, a bootstrap interval is cheap: resample the test rows with replacement a few thousand times and take the 2.5th and 97.5th percentile of the metric. To compare two models, score both on the same resample each time and look at the distribution of the difference. A quick sanity check for accuracy needs no code: the standard error of a proportion is √(p(1 − p)/n). With 143 test tumours and 92% accuracy that is 2.3 points, so two models that differ by one or two points on that test set have not been told apart.</p>
+
+<h3>Design choices</h3>
+<table class="t">
+ <tr><th>Decision</th><th>Default</th><th>Change it when</th></tr>
+ <tr><td>Number of folds</td><td>5; 10 on small data</td><td>Training is expensive: 3. Model is unstable or data tiny: repeated k-fold.</td></tr>
+ <tr><td>Stratification</td><td>On for classification</td><td>Regression with a skewed target: stratify on binned target values.</td></tr>
+ <tr><td>Shuffling</td><td>On, with a fixed seed</td><td>Never for data with a time order.</td></tr>
+ <tr><td>Groups</td><td><code>GroupKFold</code> whenever rows share an entity</td><td>Patients, customers, devices, sites, molecules of one scaffold.</td></tr>
+ <tr><td>Time</td><td><code>TimeSeriesSplit</code> or a rolling origin (unit 18)</td><td>Any forecast, and any data that drifts.</td></tr>
+ <tr><td>Nested loop</td><td>Outer folds for reporting, inner folds for tuning</td><td>Whenever tuning and reporting use the same data (unit 13).</td></tr>
+</table>
+
+<div data-code="setup"></div>
+<div data-code="kfold"></div>
+<div data-code="order"></div>
+<div data-code="curve"></div>
+<div data-code="boot"></div>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>Models for new chemistry.</b> A random split puts close analogues of the test molecules into training and flatters the model. Grouping by scaffold asks the harder and more relevant question: how well does it predict a series it has never seen?</li>
+  <li><b>Repeated measurements.</b> Several visits per patient or several orders per customer: split by patient or customer. A drop in score when you switch from <code>KFold</code> to <code>GroupKFold</code> measures how much the model was recognising individuals.</li>
+  <li><b>Anything used on future data.</b> Validate on a period after the training period, and repeat for several cut-off dates. The bank example lost 0.23 of AUC when evaluated this way.</li>
+  <li><b>Report the interval with the score.</b> “Test RMSE 0.95, 95% interval 0.82 to 1.08, 226 molecules” tells the reader how seriously to take the second decimal.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://scikit-learn.org/stable/modules/cross_validation.html">scikit-learn user guide, <i>Cross-validation: evaluating estimator performance</i></a>: every splitter used here, with diagrams.</li>
+ <li><a href="https://arxiv.org/abs/1811.12808">Raschka (2018), <i>Model evaluation, model selection, and algorithm selection in machine learning</i></a>: a thorough practical review.</li>
+ <li><a href="https://www.jmlr.org/papers/v5/grandvalet04a.html">Bengio and Grandvalet (2004), <i>No unbiased estimator of the variance of k-fold cross-validation</i></a>: why fold-based error bars are too narrow.</li>
+ <li><a href="https://arxiv.org/abs/1703.00564">Wu et al. (2018), <i>MoleculeNet: a benchmark for molecular machine learning</i></a>: the source of the ESOL benchmark and of scaffold splitting as standard practice.</li>
+</ul>
