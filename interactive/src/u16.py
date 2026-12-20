@@ -72,3 +72,37 @@ axes[1].set(title="Ward linkage, 60 penguins", ylabel="merge distance")
 axes[2].scatter(housing["longitude"], housing["latitude"], c=np.where(housing.cluster < 0, -1, housing.cluster % 10), cmap="tab10", s=4)
 axes[2].set(xlabel="longitude", ylabel="latitude", title="DBSCAN, 20 km, at least 15 districts")
 plt.tight_layout(); plt.show()
+
+# %% anomaly | Six anomaly detectors, ten malignant tumours hidden among benign ones
+#: The detectors see all 30 measurements and no labels. The labels are used only to check the ranking, over 30 random draws of the 10 malignant tumours.
+from sklearn.datasets import load_breast_cancer
+from sklearn.neighbors import NearestNeighbors, LocalOutlierFactor
+from sklearn.ensemble import IsolationForest
+from sklearn.svm import OneClassSVM
+from sklearn.covariance import MinCovDet
+from sklearn.decomposition import PCA
+from sklearn.metrics import average_precision_score
+cancer = load_breast_cancer()
+X_bc, malignant = cancer.data, (cancer.target == 0).astype(int)
+benign_rows, malignant_rows = np.where(malignant == 0)[0], np.where(malignant == 1)[0]
+
+def scores(Z):
+    pca = PCA(5).fit(Z)
+    return {"isolation forest": -IsolationForest(n_estimators=300, random_state=0).fit(Z).score_samples(Z),
+            "LOF, 20 neighbours": -LocalOutlierFactor(n_neighbors=20).fit(Z).negative_outlier_factor_,
+            "distance to 10th neighbour": NearestNeighbors(n_neighbors=11).fit(Z).kneighbors(Z)[0][:, -1],
+            "robust Mahalanobis": MinCovDet(random_state=0).fit(Z).mahalanobis(Z),
+            "one-class SVM": -OneClassSVM(nu=0.05, gamma="scale").fit(Z).score_samples(Z),
+            "PCA reconstruction error": ((Z - pca.inverse_transform(pca.transform(Z))) ** 2).sum(axis=1)}
+
+results = {}
+for seed in range(30):
+    rows = np.r_[benign_rows, np.random.default_rng(seed).choice(malignant_rows, 10, replace=False)]
+    Z = StandardScaler().fit_transform(np.log1p(X_bc[rows])); truth = malignant[rows]
+    for name, s in scores(Z).items():
+        results.setdefault(name, []).append((average_precision_score(truth, s), truth[np.argsort(-s)[:10]].sum()))
+print(f"{len(benign_rows)} benign + 10 malignant tumours; random order: average precision {10 / 367:.3f}, {10 * 10 / 367:.2f} malignant in a top 10")
+print(f"{'detector':<28}{'average precision':>18}{'malignant in top 10':>21}")
+for name, r in results.items():
+    ap, top = np.array(r).T
+    print(f"{name:<28}{ap.mean():>12.3f} ± {ap.std():.3f}{top.mean():>13.1f}  ({top.min():.0f} to {top.max():.0f})")

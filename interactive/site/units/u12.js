@@ -47,6 +47,13 @@ C.unit('12', {
     }
   },
   figs: {
+    async stack(el) {
+      const D = await C.data('u12x'), S = D.single;
+      const items = [['ridge', 'Ridge regression', S.ridge, '--c1'], ['knn', 'k-NN, 10 neighbours', S.knn, '--c1'], ['forest', 'Random forest', S.forest, '--c1'], ['boosting', 'Gradient boosting', S.boosting, '--c1'],
+        ['avg4', 'Average of all four', D.avg4, '--c3'], ['avg2', 'Average of forest and boosting', D.avg2, '--c3'], ['stack', 'Stacking (ridge meta-model)', D.stack, '--c3']];
+      C.hbars(el, { items: items.map(([k, label, v, c]) => ({ label, v, c, text: v.toFixed(1) })), domain: [0, 75], left: 240, w: 620, rowH: 28, tf: v => String(v), xl: 'test RMSE, thousand dollars', label: 'Test error of single models and combinations' });
+      C.legend(el, [{ label: 'single model', c: '--c1' }, { label: 'combination', c: '--c3' }]);
+    },
     async compare(el) {
       const D = await C.data('u12');
       C.hbars(el, { items: D.compare.map(([n, v], i) => ({ label: n, v, c: i >= 2 ? '--c1' : '--mute' })), xl: 'test RMSE, thousand dollars (lower is better)', left: 240, w: 760, domain: [0, 75], fmt: v => v.toFixed(1), rowH: 30 });

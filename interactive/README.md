@@ -1,6 +1,6 @@
 # Interactive Machine Learning Course
 
-A browser course in twenty units that complements the notebooks in the root of this repository.
+A browser course in twenty-three units that complements the notebooks in the root of this repository.
 The notebooks derive every method and implement it from scratch. This course shows the same ideas
 as live charts: you move a slider and watch a decision boundary, a loss curve or a metric react.
 Every chart runs on real data, and every code snippet is shown with the output of a real run.
@@ -12,14 +12,14 @@ for readers who know the subject.
 
 | | |
 |---|---|
-| **20 units in 5 parts** | about 17 h 10 min of work, planned for four weeks at under 6 hours a week |
-| **112 formula cards** | each formula typeset, read aloud in a sentence, explained symbol by symbol and worked through with numbers |
-| **234 glossary terms** | one or two plain sentences each; words with a dotted underline in the text open them on the spot |
-| **44 labs** | interactive experiments that run in the browser, without Python; 34 further charts and diagrams |
-| **102 code cells** | scikit-learn, LightGBM, XGBoost, SHAP, Optuna, statsmodels and PyTorch, each with the output of a real run |
-| **20 notebooks** | the code of every unit, executed, in `notebooks/` |
-| **80 quiz questions** | four per unit, each with an explanation |
-| **13 data sets** | open benchmarks from health, life sciences, business and time series |
+| **23 units in 6 parts** | about 20 h 15 min of work, planned for five weeks at under 6 hours a week |
+| **129 formula cards** | each formula typeset, read aloud in a sentence, explained symbol by symbol and worked through with numbers |
+| **280 glossary terms** | one or two plain sentences each; words with a dotted underline in the text open them on the spot |
+| **53 labs** | interactive experiments that run in the browser, without Python; 37 further charts and diagrams |
+| **125 code cells** | scikit-learn, LightGBM, XGBoost, SHAP, Optuna, statsmodels and PyTorch, each with the output of a real run |
+| **23 notebooks** | the code of every unit, executed, in `notebooks/` |
+| **93 quiz questions** | four per unit (five in unit 16), each with an explanation |
+| **14 data sets** | open benchmarks from health, life sciences, business and time series, and one simulated set for fairness |
 
 ## Open the course
 
@@ -39,7 +39,7 @@ Progress and quiz answers are kept in the browser's local storage.
 |---|---|---|---|---|
 | | **Part I · Foundations** | | | |
 | 1 | The learning problem and the workflow | 40 | Palmer penguins | 00, 05 |
-| 2 | Preparing data without leaking | 50 | California housing, bank marketing | 04, 05 |
+| 2 | Preparing data without leaking | 55 | California housing, bank marketing | 04, 05 |
 | 3 | Linear regression and regression metrics | 55 | Diabetes progression | 06 |
 | 4 | Regularisation and bias–variance | 50 | Bike sharing, diabetes | 05, 06 |
 | 5 | Logistic regression and classification metrics | 60 | Breast-cancer diagnostics | 07 |
@@ -50,18 +50,22 @@ Progress and quiz answers are kept in the browser's local storage.
 | 9 | Support vector machines | 50 | Breast-cancer diagnostics | 11 |
 | 10 | Decision trees | 50 | Palmer penguins, telco churn | 09 |
 | 11 | Random forests | 50 | Palmer penguins, ESOL solubility | 10 |
-| 12 | Gradient boosting | 55 | Bike sharing, California housing | 10 |
+| 12 | Gradient boosting | 60 | Bike sharing, California housing | 10 |
 | | **Part III · Tuning and trust** | | | |
-| 13 | Hyperparameter tuning strategies | 50 | California housing | 12 |
-| 14 | Imbalance, thresholds and calibration | 55 | Bank marketing | 07 |
+| 13 | Hyperparameter tuning strategies | 55 | California housing | 12 |
+| 14 | Imbalance, thresholds and calibration | 60 | Bank marketing | 07, 12 |
 | 15 | Interpreting models | 50 | California housing, telco churn | 17 |
 | | **Part IV · Structure and time** | | | |
-| 16 | Clustering | 55 | Palmer penguins, California housing | 13 |
+| 16 | Clustering and anomaly detection | 65 | Palmer penguins, California housing, breast cancer | 13 |
 | 17 | Dimensionality reduction | 50 | Handwritten digits, breast cancer | 14 |
 | 18 | Time-series forecasting | 55 | Bike sharing, airline passengers | 16 |
 | | **Part V · Neural networks** | | | |
 | 19 | Neural networks: training and tuning | 60 | Handwritten digits, bike sharing | not covered by the notebooks |
 | 20 | Fine-tuning and judging generated output | 60 | SMS spam, rated sentence pairs | 15 (text features only) |
+| | **Part VI · In practice** | | | |
+| 21 | Models in production | 60 | Bank marketing, in date order | 18 |
+| 22 | Fairness | 50 | Loan applications (simulated) | 19 |
+| 23 | Capstone: a churn campaign from question to monitoring plan | 45 | Telco churn | 20 |
 
 Each unit has the same parts: the idea in everyday terms with the key words of the unit, the explanation with a
 plain-words paragraph at the start of every section, formula cards, two to four labs, the tuning choices of the method in one
@@ -114,6 +118,7 @@ The course bundles cleaned copies of open data sets so that it runs offline. The
 | `esol.csv` | 1,128 molecules with measured water solubility | Delaney (2004), as distributed by MoleculeNet | published with the paper, no licence statement |
 | `bike_day.csv` | 731 days of bike rentals, Washington DC | Fanaee-T and Gama (2013), UCI, doi:10.24432/C5W894 | CC BY 4.0 |
 | `bank_marketing.csv` | 45,211 phone contacts of a bank campaign | Moro, Cortez and Rita (2014), UCI, doi:10.24432/C5K306 | CC BY 4.0 |
+| `loan_applications.csv` | 6,000 simulated loan applications in two groups, with past decisions and repayment | copy of `data/loan_applications.csv`, written by `data/make_datasets.py` of this repository | simulated, no real persons |
 | `sms_spam.csv` | 5,574 text messages, spam or not | Almeida and Gómez Hidalgo (2011), UCI, doi:10.24432/C5CC84 | CC BY 4.0 |
 | `airline_passengers.csv` | 144 months of airline passengers, 1949 to 1960 | Box and Jenkins (1976), series G | classic textbook series, no licence statement |
 | `glove50_sms.npz`, `glove50_sts.npz` | pretrained 50-dimensional word vectors for the words of the two text data sets | Pennington, Socher and Manning (2014), GloVe | Public Domain Dedication and License 1.0 |

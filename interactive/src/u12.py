@@ -62,6 +62,30 @@ forest.fit(Xn_train, y_train)
 print(f"random forest, 300 trees ({time.time() - t0:.1f} s)   test RMSE {root_mean_squared_error(y_test, forest.predict(Xn_test)):.1f}")
 print(f"histogram boosting, {gbm.n_iter_} trees ({seconds:.1f} s)   test RMSE {root_mean_squared_error(y_test, gbm.predict(X_test)):.1f}")
 
+# %% stack | Averaging and stacking four different models
+#: The stacking model learns its weights from out-of-fold predictions, so it never sees a prediction made for a row that the base model was trained on.
+from sklearn.compose import make_column_transformer, make_column_selector
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.impute import SimpleImputer
+from sklearn.pipeline import make_pipeline
+from sklearn.linear_model import RidgeCV
+from sklearn.neighbors import KNeighborsRegressor
+from sklearn.ensemble import StackingRegressor
+prepare = make_column_transformer((OneHotEncoder(handle_unknown="ignore"), make_column_selector(dtype_exclude="number")),
+                                  (make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), make_column_selector(dtype_include="number")))
+members = [("ridge", make_pipeline(prepare, RidgeCV())), ("k-NN", make_pipeline(prepare, KNeighborsRegressor(10))),
+           ("forest", make_pipeline(prepare, RandomForestRegressor(200, min_samples_leaf=2, n_jobs=2, random_state=0))),
+           ("boosting", make_pipeline(prepare, HistGradientBoostingRegressor(random_state=0)))]
+pred = {name: m.fit(X_train, y_train).predict(X_test) for name, m in members}
+for name, p in pred.items():
+    print(f"{name:<28} test RMSE {root_mean_squared_error(y_test, p):5.1f}")
+print(f"{'average of all four':<28} test RMSE {root_mean_squared_error(y_test, np.mean(list(pred.values()), axis=0)):5.1f}")
+print(f"{'average of forest, boosting':<28} test RMSE {root_mean_squared_error(y_test, (pred['forest'] + pred['boosting']) / 2):5.1f}")
+stack = StackingRegressor(members, final_estimator=RidgeCV(), cv=5).fit(X_train, y_train)
+print(f"{'stacking':<28} test RMSE {root_mean_squared_error(y_test, stack.predict(X_test)):5.1f}")
+print("weights:", {name: round(float(w), 3) for name, w in zip(pred, stack.final_estimator_.coef_)}, " intercept:", round(float(stack.final_estimator_.intercept_), 2))
+print("correlation of the errors, forest and boosting:", round(np.corrcoef(y_test - pred["forest"], y_test - pred["boosting"])[0, 1], 3))
+
 # %% nb1 | Validation error while boosting
 import matplotlib.pyplot as plt
 val_rmse = [root_mean_squared_error(y_val, p) for p in ref.staged_predict(X_val[num])]

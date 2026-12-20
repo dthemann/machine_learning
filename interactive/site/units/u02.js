@@ -57,6 +57,12 @@ C.unit('02', {
       draw();
     }
   },
+  figs: {
+    async engineer(el) {
+      const D = await C.data('u02x'), R = D.engineer, col = { 'linear regression': '--c1', 'gradient boosting': '--c3' };
+      C.hbars(el, { items: [...R].sort((a, b) => (a.model < b.model) - (a.model > b.model)).map(r => ({ label: `${r.model}, ${r.features}`, v: r.rmse, lo: r.rmse - r.sd, hi: r.rmse + r.sd, c: col[r.model], text: r.rmse.toFixed(1) })), domain: [0, 75], left: 300, w: 660, rowH: 28, tf: v => String(v), xl: 'cross-validated RMSE, thousand dollars (line: ± 1 sd over folds)', label: 'Error with three feature sets for two models' });
+    }
+  },
   quiz: [
     { q: 'You standardise the full dataset and then split it into training and test rows. What is the flaw?', o: ['Standardising changes the labels', 'The test rows contributed to the mean and sd, so the features already carry information about them', 'Standardisation must use the median', 'None: the split is still random'], a: 1, why: 'The scaler is a fitted object. Fitting it on all rows lets test data shape the training features. The effect of this particular leak is usually small, but the habit is what causes the large ones; fit preparation on training rows only, ideally inside a pipeline.' },
     { q: 'Which model gives identical predictions if you multiply one feature by 1,000?', o: ['k-nearest neighbours', 'Ridge regression', 'A decision tree', 'An SVM with an RBF kernel'], a: 2, why: 'A tree only compares a feature with a threshold, so any order-preserving rescaling moves the threshold and nothing else. Distances (k-NN, RBF kernel) and penalties on coefficients (ridge) all change with the unit.' },

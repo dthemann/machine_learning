@@ -69,6 +69,50 @@ right = cross_val_score(make_pipeline(SelectKBest(f_classif, k=20), LogisticRegr
 print(f"majority class rate: {max(labels.mean(), 1 - labels.mean()):.3f}")
 print(f"selection outside CV: {wrong:.3f}   selection inside CV: {right:.3f}")
 
+# %% engineer | Features built from knowledge of the subject
+#: Ratios per household, logarithms of skewed counts, and the distance to the two big cities. Five-fold cross-validated RMSE, thousand dollars.
+from sklearn.compose import make_column_selector
+from sklearn.linear_model import LinearRegression
+from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.model_selection import KFold
+
+def km(lat1, lon1, lat2, lon2):
+    """Great-circle distance in kilometres."""
+    p = np.pi / 180
+    a = np.sin((lat2 - lat1) * p / 2) ** 2 + np.cos(lat1 * p) * np.cos(lat2 * p) * np.sin((lon2 - lon1) * p / 2) ** 2
+    return 12742 * np.arcsin(np.sqrt(a))
+
+def engineer(d, distances=True):
+    d = d.copy()
+    d["rooms_per_household"] = d["total_rooms"] / d["households"]
+    d["bedrooms_per_room"] = d["total_bedrooms"] / d["total_rooms"]
+    d["people_per_household"] = d["population"] / d["households"]
+    for c in ["total_rooms", "total_bedrooms", "population", "households"]:
+        d[c] = np.log(d[c])                                                # strongly skewed counts
+    if distances:
+        d["km_to_sf"] = km(d["latitude"], d["longitude"], 37.77, -122.42)   # San Francisco
+        d["km_to_la"] = km(d["latitude"], d["longitude"], 34.05, -118.24)   # Los Angeles
+    return d
+
+prepare = ColumnTransformer([("cat", OneHotEncoder(handle_unknown="ignore"), make_column_selector(dtype_exclude="number")),
+                             ("num", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), make_column_selector(dtype_include="number"))])
+cv5 = KFold(5, shuffle=True, random_state=0)
+for name, features in (("as given", X), ("+ ratios and logs", engineer(X, distances=False)), ("+ distances to two cities", engineer(X))):
+    for model_name, m in (("linear regression", LinearRegression()), ("gradient boosting", HistGradientBoostingRegressor(random_state=0))):
+        s = -cross_val_score(make_pipeline(prepare, m), features, y / 1000, cv=cv5, scoring="neg_root_mean_squared_error")
+        print(f"{name:<27}{model_name:<19} CV RMSE {s.mean():5.1f} ± {s.std():.1f}")
+
+# %% best | The best of many useless columns looks useful
+#: 200 rows, a target of pure noise, and p columns of pure noise. The largest absolute correlation, averaged over 40 draws (10 for 10,000 columns), against the rule of thumb.
+rng = np.random.default_rng(0)
+z = lambda a: (a - a.mean(axis=0)) / a.std(axis=0)
+for p in (10, 100, 1000, 10000):
+    best = []
+    for _ in range(40 if p < 10000 else 10):
+        cols = rng.normal(size=(200, p)); target = rng.normal(size=200)
+        best.append(np.abs(z(cols).T @ z(target) / 200).max())
+    print(f"{p:>6} useless columns: best |r| {np.mean(best):.3f}   sqrt(2 ln p / n) = {np.sqrt(2 * np.log(p) / 200):.3f}")
+
 # %% nb1 | Look at the skew that scaling has to deal with
 import matplotlib.pyplot as plt
 fig, ax = plt.subplots(1, 3, figsize=(13, 3.4))

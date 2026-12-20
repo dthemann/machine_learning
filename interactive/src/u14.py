@@ -78,6 +78,30 @@ report("  ... calibrated (isotonic)", CalibratedClassifierCV(weighted, method="i
 report("random forest", forest, Xo_train, Xo_test)
 report("  ... calibrated (sigmoid)", CalibratedClassifierCV(forest, method="sigmoid", cv=5), Xo_train, Xo_test)
 
+# %% conformal | Prediction sets with a guarantee: split conformal prediction
+#: A quarter of the training rows is kept aside for calibration. The score of a row is 1 minus the probability that the model gives to its true class.
+X_fit, X_cal, y_fit, y_cal = train_test_split(X_train, y_train, test_size=0.25, stratify=y_train, random_state=0)
+model = HistGradientBoostingClassifier(categorical_features="from_dtype", random_state=0).fit(X_fit, y_fit)
+p_cal, p_test = model.predict_proba(X_cal), model.predict_proba(X_test)
+y_cal, y_true = np.asarray(y_cal), np.asarray(y_test)
+score = 1 - p_cal[np.arange(len(y_cal)), y_cal]
+
+def threshold(scores, alpha):
+    """The k-th smallest calibration score, k = ceil((n + 1) * (1 - alpha))."""
+    k = int(np.ceil((len(scores) + 1) * (1 - alpha)))
+    return np.sort(scores)[min(k, len(scores)) - 1]
+
+print(f"calibration rows: {len(y_cal):,}   test rows: {len(y_true):,}")
+for alpha in (0.1, 0.05):
+    q_all = threshold(score, alpha)
+    q_cls = [threshold(score[y_cal == k], alpha) for k in (0, 1)]
+    for name, sets in (("one threshold", (1 - p_test) <= q_all),
+                       ("one per class", np.column_stack([(1 - p_test[:, k]) <= q_cls[k] for k in (0, 1)]))):
+        hit = sets[np.arange(len(y_true)), y_true]
+        print(f"target {1 - alpha:.0%}, {name:<14} coverage {hit.mean():.3f}   no {hit[y_true == 0].mean():.3f}   yes {hit[y_true == 1].mean():.3f}"
+              f"   sets: {{no}} {(sets[:, 0] & ~sets[:, 1]).mean():.3f}  {{yes}} {(~sets[:, 0] & sets[:, 1]).mean():.3f}"
+              f"  both {(sets[:, 0] & sets[:, 1]).mean():.3f}  empty {(~sets[:, 0] & ~sets[:, 1]).mean():.3f}")
+
 # %% nb1 | Reliability diagram
 import matplotlib.pyplot as plt
 from sklearn.calibration import CalibrationDisplay

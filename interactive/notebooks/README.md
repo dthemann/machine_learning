@@ -1,6 +1,6 @@
 # Companion notebooks of the interactive course
 
-Twenty notebooks, one for each unit of the interactive course in [`../site`](../site) (see [`../README.md`](../README.md) for how to open it).
+Twenty-three notebooks, one for each unit of the interactive course in [`../site`](../site) (see [`../README.md`](../README.md) for how to open it).
 
 Every notebook contains the code cells shown in its unit, in the same order, with the output of a real run. The last cells draw plots that the course shows as live charts. The printed output of each notebook is compared automatically with the output shown in the course (`python tools/build_nb.py --check` in the folder above).
 
@@ -33,11 +33,14 @@ Most notebooks finish in under a minute on a laptop. Units 13 (tuning), 19 (neur
 | 13 | `13_hyperparameter_tuning_strategies.ipynb` | Hyperparameter tuning strategies | California housing |
 | 14 | `14_imbalance_thresholds_and_calibration.ipynb` | Imbalance, thresholds and calibration | Bank marketing |
 | 15 | `15_interpreting_models.ipynb` | Interpreting models | California housing · telco churn |
-| 16 | `16_clustering.ipynb` | Clustering | Palmer penguins · California housing |
+| 16 | `16_clustering_and_anomaly_detection.ipynb` | Clustering and anomaly detection | Palmer penguins · California housing · breast cancer |
 | 17 | `17_dimensionality_reduction.ipynb` | Dimensionality reduction | Handwritten digits · breast cancer |
 | 18 | `18_time_series_forecasting.ipynb` | Time-series forecasting | Bike sharing · airline passengers |
 | 19 | `19_neural_networks.ipynb` | Neural networks: training and tuning | Handwritten digits · bike sharing |
 | 20 | `20_fine_tuning_and_judging_generated_output.ipynb` | Fine-tuning and judging generated output | SMS spam · rated sentence pairs |
+| 21 | `21_models_in_production.ipynb` | Models in production | Bank marketing, in date order |
+| 22 | `22_fairness.ipynb` | Fairness | Loan applications (simulated) |
+| 23 | `23_capstone.ipynb` | Capstone: a churn campaign from question to monitoring plan | Telco churn |
 
 ## Versions used for the stored output
 
@@ -47,4 +50,4 @@ Other versions can change numbers in the last digits. Two cells depend on detail
 
 ## Data
 
-The data files, their sources and their terms are listed in [`../README.md`](../README.md#data). Column names were shortened, the normalised weather columns of the bike data were converted back to °C, per cent and km/h, and the solubility values were rounded to four decimals. No rows were removed.
+The data files, their sources and their terms are listed in [`../README.md`](../README.md#data). Column names were shortened, the normalised weather columns of the bike data were converted back to °C, per cent and km/h, and the solubility values were rounded to four decimals. No rows were removed. `loan_applications.csv` is a simulated data set copied unchanged from the `data` folder in the root of this repository.

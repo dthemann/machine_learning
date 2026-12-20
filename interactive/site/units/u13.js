@@ -4,6 +4,25 @@ const cdf = z => 0.5 * (1 + erf(z / Math.SQRT2)), pdf = z => Math.exp(-z * z / 2
 const fnum = v => v >= 100 ? String(Math.round(v)) : v >= 1 ? String(+v.toPrecision(2)) : String(+v.toPrecision(1));
 C.unit('13', {
   labs: {
+    async repeats({ ctl, out }) {
+      const D = await C.data('u13x'), d = D.diff;
+      let r = 1;
+      C.slider(ctl, { label: 'Repeats of 5-fold cross-validation', min: 1, max: 10, step: 1, value: 1, fmt: v => `${v} (${5 * v} differences)`, on: v => { r = v; draw(); } });
+      const say = C.msg(ctl), st = C.stats(ctl, [['m', 'Mean difference'], ['pn', 'Ordinary test'], ['pc', 'Corrected test']]);
+      const p = C.plot(out, { w: 640, h: 300, x: [-0.75, 0.75], y: [-0.5, 3.5], yt: [], xt: [-0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6], xf: v => (v > 0 ? '+' : '') + v.toFixed(1), xl: 'difference in RMSE, thousand dollars (min_samples_leaf 30 minus default)', yaxis: false, label: 'Fold differences and two intervals' });
+      C.legend(out, [{ label: 'one fold', c: '--c1' }, { label: 'ordinary 95% interval', c: '--c2', shape: 'ln' }, { label: 'corrected 95% interval', c: '--c3', shape: 'ln' }]);
+      function draw() {
+        const R = D.rows[r - 1], x = d.slice(0, 5 * r);
+        p.clear(); p.vline(0, { c: '--axis', w: 1 });
+        p.dots(x, x.map((v, i) => 2.6 + ((i * 37) % 11) / 14), { c: '--c1', r: 4, tip: i => `fold ${i % 5 + 1}, repeat ${Math.floor(i / 5) + 1}<br>difference ${x[i].toFixed(3)}` });
+        p.seg(R.naive[0], 1.4, R.naive[1], 1.4, { c: '--c2', w: 4 }); p.dots([R.mean], [1.4], { c: '--c2', r: 6 }); p.text(R.naive[1], 1.4, ' ordinary', { dx: 6, dy: 4 });
+        p.seg(R.corr[0], 0.4, R.corr[1], 0.4, { c: '--c3', w: 4 }); p.dots([R.mean], [0.4], { c: '--c3', r: 6 }); p.text(R.corr[1], 0.4, ' corrected', { dx: 6, dy: 4 });
+        const pf = v => v < 0.001 ? 'below 0.001' : v.toFixed(3);
+        st.set('m', R.mean.toFixed(3), `thousand dollars, sd ${R.sd.toFixed(3)}`); st.set('pn', 'p = ' + pf(R.p_naive), R.p_naive < 0.05 ? '“significant”' : 'not significant', R.p_naive < 0.05 ? 'bad' : ''); st.set('pc', 'p = ' + pf(R.p_corr), R.p_corr < 0.05 ? 'significant' : 'not significant');
+        say(`With ${R.J} differences the ordinary interval runs from <b>${R.naive[0].toFixed(3)}</b> to <b>${R.naive[1].toFixed(3)}</b>, the corrected one from <b>${R.corr[0].toFixed(3)}</b> to <b>${R.corr[1].toFixed(3)}</b>.`);
+      }
+      draw();
+    },
     async search({ ctl, out }) {
       const D = await C.data('u13'), $ = C.$, G = 21, rows = ML.range(G, i => G - 1 - i);
       const SF = { A: { z: D.A, ys: D.leaves, yl: 'leaves per tree (log scale)' }, B: { z: D.B, ys: D.l2, yl: 'L2 penalty (log scale)' } };

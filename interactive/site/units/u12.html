@@ -126,6 +126,28 @@
 
 <div class="note"><p><b>State of the field, December 2026.</b> For about a decade boosted trees were the most accurate off-the-shelf models for tables. That position is now contested by <b>tabular foundation models</b>: transformers pretrained on millions of synthetic tables that take your training rows as context and predict in one forward pass, without fitting or tuning. The <a href="https://arxiv.org/abs/2506.16791">TabArena benchmark</a> found in 2025 that boosted trees were still strong contenders while foundation models led on small datasets. The authors of <a href="https://arxiv.org/abs/2605.13986">TabPFN-3</a> reported in May 2026 that it beats boosted trees tuned for eight hours on datasets of up to a million rows; version 3.5 followed in September and a hosted version 4 in December.</p><p>Read these as results on benchmark tables, partly reported by the model developers. Boosted trees keep practical advantages: they run on a CPU, predict in microseconds, scale to any table size, accept monotonic constraints, and have mature tooling. The sensible habit today is to try both under your own validation scheme (unit 6) and let the split design, not the leaderboard, decide.</p></div>
 
+<h3>Combining different models: voting and stacking</h3>
+<p class="plain">A forest and a boosted model are themselves teams of trees. The same idea works one level higher: let several different models predict, and combine their answers. The simplest way is to average them, like a panel whose members each give a score. A cleverer way learns how much to trust each member, from predictions that the members made on rows they had not seen. The gain is usually small, and it comes with a cost in time and in clarity.</p>
+<p><b>Voting</b> averages the predictions of several models: the mean for numbers, the mean probability for classes (“soft voting”). Unit 11 showed why an average helps: it cancels errors to the extent that they are not correlated. <b>Stacking</b> goes further. A second-level model, the meta-model, receives the members' predictions as its inputs and learns a weight for each. Those inputs must be <b>out-of-fold predictions</b>: each row's prediction comes from a member that was trained without that row, by cross-validation. Otherwise the meta-model would learn to trust the members that memorised the training data best, which is leakage again (unit 2).</p>
+
+<div class="fx">
+ <h4>A stacked prediction</h4>
+ <div class="eq">\T{y}{\hat y} = \T{b}{b} + \T{sum}{\sum_{m=1}^{M}} \T{w}{w_m} \cdot\nobreak \T{f}{f_m(x)}</div>
+ <p class="say"><b>Read it as:</b> “the final prediction is a base value plus a weighted sum of the members' predictions”.</p>
+ <dl>
+  <dt data-t="f">f_m(x)</dt><dd><b>The prediction of member \(m\)</b> for the district \(x\), for example the forest's estimate of its median house value.</dd>
+  <dt data-t="w">w_m</dt><dd><b>The weight of member \(m\),</b> learned by the meta-model (here a ridge regression, unit 4) from out-of-fold predictions. A weight near 0 means that the member adds nothing the others do not already know.</dd>
+  <dt data-t="sum">\sum_{m=1}^{M}</dt><dd><b>Add up over the \(M\) members.</b></dd>
+  <dt data-t="b">b</dt><dd><b>The intercept</b> of the meta-model, a small correction of the overall level.</dd>
+  <dt data-t="y">\hat y</dt><dd><b>The stacked prediction.</b> With all weights equal to \(1/M\) and \(b = 0\) it is plain voting.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> The meta-model learned \(b = -2.07\), boosting 0.69, forest 0.41, ridge −0.06 and k-NN −0.03. For a district where the four members predict 260, 250, 210 and 230 thousand dollars (made-up predictions): \(\hat y = -2.07 + 0.69 \cdot 260 + 0.41 \cdot 250 - 0.06 \cdot 210 - 0.03 \cdot 230 = 260.3\) thousand dollars.</p></div>
+</div>
+
+<figure data-fig="stack"><figcaption><b>Test RMSE on 4,128 held-out districts, thousand dollars, for four single models and three combinations.</b> Lower is better. The stacking model was trained on five-fold out-of-fold predictions of the 16,512 training districts. Data: California housing.</figcaption></figure>
+<p>Averaging all four members gives 51.5 thousand dollars, worse than boosting alone (47.1). Two weak members, ridge and k-NN, pull the average towards their larger errors. Averaging only the forest and boosting gives 46.3, and stacking 46.0: it learned to give the weak members almost no weight. The gain over the best single model is 2.4%. It is small because the errors of the forest and of boosting have a correlation of 0.90: both are tree ensembles and they fail on the same districts. Combinations help most when the members are about equally good and make different kinds of errors.</p>
+<p>Stacking wins many competitions, where a fraction of a percent decides. In operation, weigh the gain against the costs: every member must be trained, stored, monitored (unit 21) and explained, and the stacked model is several times slower to retrain. A single, well-tuned boosted model is often the better product.</p>
+
 <h3>Tune it</h3>
 <p class="plain">There are many settings, and a fixed order keeps the search manageable. First decide the step size and let early stopping find the number of trees. Then adjust how large each tree may be. Sampling and penalties come last and matter least.</p>
 <table class="t">
@@ -135,6 +157,7 @@
  <tr><td>3</td><td>Column and row sampling: each tree sees a random part of the features or rows, which decorrelates the trees as in a forest.</td><td>0.5 to 1.0 each.</td></tr>
  <tr><td>4</td><td>L2 penalty on leaf values (the \(\lambda\) of the card above).</td><td>0 to 10, logarithmic.</td></tr>
  <tr><td>5</td><td>For the final model, divide the learning rate by two or three and refit with early stopping.</td><td>A small, reliable gain at the price of training time.</td></tr>
+ <tr><td>6</td><td>Optionally, average with a different strong model, or stack with out-of-fold predictions.</td><td>Expect a few percent at most; worth it only if the gain pays for training, storing and monitoring the extra models.</td></tr>
 </table>
 <p>Unit 13 searches exactly these settings with different strategies and compares what each finds for the same budget.</p>
 
@@ -143,6 +166,7 @@
 <div data-code="early"></div>
 <div data-code="libs"></div>
 <div data-code="compare"></div>
+<div data-code="stack"></div>
 
 <section class="apply">
  <h3>Apply it</h3>

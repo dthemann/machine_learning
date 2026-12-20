@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Machine Learning Course</title>
-<meta name="claude:search" content="Interactive course on classical machine learning in twenty units, written for readers without a background in mathematics. Each unit starts with the idea in everyday terms, explains every formula symbol by symbol with a worked numeric example, and adds live labs on real open datasets, Python snippets shown with their real output, tuning tables and a quiz. A glossary and a guide to reading formulas are included. It looks like a technical atlas: decision maps, charts, formula cards, a course index and a study plan. Also findable as ML tutorial, machine learning for beginners, scikit-learn course, statistical learning explainer.">
+<meta name="claude:search" content="Interactive course on classical machine learning in twenty-three units, written for readers without a background in mathematics. Each unit starts with the idea in everyday terms, explains every formula symbol by symbol with a worked numeric example, and adds live labs on real open datasets, Python snippets shown with their real output, tuning tables and a quiz. A glossary and a guide to reading formulas are included. It looks like a technical atlas: decision maps, charts, formula cards, a course index and a study plan. Also findable as ML tutorial, machine learning for beginners, scikit-learn course, statistical learning explainer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=JetBrains+Mono:wght@400;500;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&display=swap" rel="stylesheet">
 <style>
 /* VOICE a reference atlas for practitioners: exact, calm, every claim tied to a picture you can move
    IDEA feature space as terrain: each model family draws a different map of the same data
-   PICTURE hero = live decision map of 333 real penguins redrawn by eight models; index = twenty plates with drawn glyphs
+   PICTURE hero = live decision map of 333 real penguins redrawn by eight models; index = twenty-three plates with drawn glyphs
    COLOUR cool paper, blue-black ink, highlighter yellow for the thing in focus; saturated colour only inside plots
    TYPE Archivo (wide cut) for headings and controls, Source Serif 4 for reading, JetBrains Mono for code and formulas
    LAYOUT laptop: 70ch reading column, figures and labs break out to 1180px, labs = controls left / plot right; phone: stacked */
@@ -58,10 +58,10 @@ h1,h2,h3,h4{margin:0;text-wrap:balance}
 <section class="hero" id="top">
  <div class="wrap g">
   <div>
-   <div class="eyebrow">Classical machine learning · twenty units · real data</div>
+   <div class="eyebrow">Classical machine learning · twenty-three units · real data</div>
    <h1>Every model draws a <span class="mark">different map</span> of the same data</h1>
    <p class="lede">A course on the models behind most tabular prediction. Every idea comes first in everyday words and then exactly, and every formula is taken apart symbol by symbol. Each unit shows how one family draws its boundary, which settings matter, how to tune them, and how to tell whether the result is any good.</p>
-   <div class="facts"><div><b>20</b><span>units in five parts</span></div><div><b>44</b><span>live labs on real data</span></div><div><b>112</b><span>formulas taken apart</span></div><div><b>17 h 10</b><span>core time</span></div></div>
+   <div class="facts"><div><b>23</b><span>units in six parts</span></div><div><b>53</b><span>live labs on real data</span></div><div><b>129</b><span>formulas taken apart</span></div><div><b>20 h 15</b><span>core time</span></div></div>
    <div class="cta"><a class="p" id="resume" href="#unit-01">Start with unit 1</a><a href="#index">See all units</a><a href="#notation">How to read the formulas</a></div>
   </div>
   <div class="map" id="heroMap">
@@ -101,8 +101,8 @@ h1,h2,h3,h4{margin:0;text-wrap:balance}
   </div>
   <div class="newb">
    <div><h3>New to the subject?</h3><p>School mathematics is enough. Nothing in the notation is assumed, and the code is there for those who want it. Two pages help along the way; every unit links to them.</p></div>
-   <a href="#notation"><b>How to read the formulas</b><span>Letters, Greek letters, the sum sign, logarithms, chances and slopes, each with a small example. Followed by a list of all 112 formulas of the course.</span></a>
-   <a href="#glossary"><b>Glossary</b><span>234 terms, each in one or two plain sentences. Words with a dotted underline in the text open the same explanations on the spot.</span></a>
+   <a href="#notation"><b>How to read the formulas</b><span>Letters, Greek letters, the sum sign, logarithms, chances and slopes, each with a small example. Followed by a list of all 129 formulas of the course.</span></a>
+   <a href="#glossary"><b>Glossary</b><span>280 terms, each in one or two plain sentences. Words with a dotted underline in the text open the same explanations on the spot.</span></a>
   </div>
  </div>
 </section>
@@ -129,16 +129,16 @@ h1,h2,h3,h4{margin:0;text-wrap:balance}
 </style>
 <section class="sec" id="index">
  <div class="wrap">
-  <h2>The twenty units</h2>
-  <p>Parts I and II are the core. Part III is where tuning and evaluation are treated on their own; read it early if that is what you came for. Parts IV and V extend to data without labels, data with a time order, and a short introduction to neural networks and fine-tuning.</p>
+  <h2>The twenty-three units</h2>
+  <p>Parts I and II are the core. Part III is where tuning and evaluation are treated on their own; read it early if that is what you came for. Parts IV and V extend to data without labels, data with a time order, and a short introduction to neural networks and fine-tuning. Part VI is about the life of a model after the fit: monitoring and retraining, fairness, and a capstone that carries one case through every step.</p>
   <div id="parts"></div>
  </div>
 </section>
 
 <section class="sec" id="plan">
  <div class="wrap">
-  <h2>Four weeks inside a six-hour budget</h2>
-  <p>Five units a week. Each week stays under five hours of core time, which leaves more than an hour for the notebooks. The time per unit assumes that you read the formula cards and work the labs. If the subject is familiar, skip the everyday introductions and the paragraphs marked “In plain words”. That saves about an hour, and the core then fits into three weeks of about five and a half hours.</p>
+  <h2>Five weeks inside a six-hour budget</h2>
+  <p>Four or five units a week. Each week stays under five hours of core time, which leaves more than an hour for the notebooks. The time per unit assumes that you read the formula cards and work the labs. If the subject is familiar, skip the everyday introductions and the paragraphs marked “In plain words”. That saves about an hour and a quarter, and the core then fits into four weeks of under five hours.</p>
   <div class="scroll"><table class="t" id="planTab"></table></div>
  </div>
 </section>
@@ -146,7 +146,7 @@ h1,h2,h3,h4{margin:0;text-wrap:balance}
 <section class="sec" id="data">
  <div class="wrap">
   <h2>The data</h2>
-  <p>Every chart and lab uses one of these open datasets. A few labs add simulated noise columns or simulated points to make a specific effect visible, one lab is a calculator, and two example sentences were written for a lab. Each of these says so where it appears.</p>
+  <p>Every chart and lab uses one of these datasets. All are open real data except the loan applications, which are simulated so that the source of their bias is known. A few labs add simulated noise columns or simulated points to make a specific effect visible, one lab is a calculator, and two example sentences were written for a lab. Each of these says so where it appears.</p>
   <div class="scroll"><table class="t" id="dataTab"></table></div>
  </div>
 </section>

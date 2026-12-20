@@ -152,6 +152,36 @@
  <p class="try"><b>Try</b> the boosting model with balanced class weights: its top group is told 61% and 22% of it subscribe. Naive Bayes is surer still: it gives its top group nearly 100% where 43% subscribe. Apply isotonic calibration and both return to the diagonal, with their AUC unchanged. Then calibrate the plain boosting model or the forest: they were calibrated to begin with, and the extra step does nothing useful.</p>
 </section>
 
+<h3>Prediction sets with a guarantee</h3>
+<p class="plain">A calibrated probability says “this customer subscribes with 30% probability”. Sometimes a decision needs a promise of a different kind: “the true answer is in this short list nine times out of ten”. Conformal prediction gives such a promise with very few assumptions. Keep some labelled rows aside, see how surprised the model is by their true answers, and from then on include every answer that would not surprise it more than that. Where the model is unsure, the list simply gets longer.</p>
+<p><b>Conformal prediction</b> wraps any trained model. Split conformal, the simplest form, needs a <b>calibration set</b>: labelled rows that were used neither for training nor for testing. For each of them it computes a <b>nonconformity score</b>, here one minus the probability that the model gives to the true class. A large score means the model was surprised.</p>
+
+<div class="fx">
+ <h4>A split conformal prediction set</h4>
+ <div class="eq">\T{s}{s_i} = 1 -\nobreak \T{p}{\hat p(y_i \mid x_i)}</div>
+ <div class="eq">\T{q}{\hat q} = \text{the } \T{k}{\lceil (n+1)(1-\alpha) \rceil}\text{-th smallest } \T{s}{s_i}</div>
+ <div class="eq">\T{set}{C(x)} = \{\, y : 1 - \hat p(y \mid x) \le \T{q}{\hat q} \,\}</div>
+ <p class="say"><b>Read it as:</b> “score each calibration row by how surprised the model was by its true class; take a high quantile of these scores as a threshold; for a new row, include every class that would surprise the model no more than that”.</p>
+ <dl>
+  <dt data-t="p">\hat p(y_i \mid x_i)</dt><dd><b>The probability the model gives to the true class</b> of calibration row \(i\).</dd>
+  <dt data-t="s">s_i</dt><dd><b>The nonconformity score</b> of row \(i\): 0 when the model was certain and right, near 1 when it was badly surprised.</dd>
+  <dt data-t="k">\lceil (n+1)(1-\alpha) \rceil</dt><dd><b>A rank:</b> \(n\) is the number of calibration rows, \(\alpha\) the error rate you accept, for example 0.1. The brackets round up to a whole number.</dd>
+  <dt data-t="q">\hat q</dt><dd><b>The threshold:</b> the score with that rank, counted from the smallest.</dd>
+  <dt data-t="set">C(x)</dt><dd><b>The prediction set</b> for a new row \(x\): all classes \(y\) that pass the threshold. If new rows are drawn like the calibration rows, the true class lies in the set with probability at least \(1 - \alpha\).</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers,</b> made up and kept small. Nine calibration rows have the scores 0.02, 0.05, 0.08, 0.10, 0.15, 0.22, 0.30, 0.41 and 0.77. With \(\alpha = 0.2\) the rank is \(\lceil 10 \cdot 0.8 \rceil = 8\), so \(\hat q = 0.41\). A new customer with \(\hat p(\text{yes}) = 0.35\): “no” scores \(1 - 0.65 = 0.35 \le 0.41\) and enters the set; “yes” scores \(0.65\) and does not. The set is {no}. For \(\hat p(\text{yes}) = 0.60\), “yes” scores 0.40 and “no” 0.60: the set is {yes}.</p></div>
+</div>
+
+<p>The guarantee holds on average over all new rows, not for each group. With a rare class this matters a lot. On the bank data, with 8,477 calibration rows and the gradient-boosting model of this unit, a 90% set covers 89.8% of the 11,303 test customers, as promised. But it covers only 24.6% of the customers who actually subscribed: the set is {no} for 95.4% of all customers, and the rare “yes” is simply left out. The remedy is to compute one threshold per class, called class-conditional or Mondrian conformal prediction. Then both classes are covered close to 90% (89.9% and 87.2%). The guarantee holds on average over many calibration sets, and a single one can miss by a few points, the more so the fewer calibration rows a class has: here about 1,000 subscribers. The price becomes visible as well: for 46.2% of the customers the set contains both answers. The model cannot tell them apart with the confidence that was asked for.</p>
+
+<section class="lab" data-lab="conformal">
+ <h4>Prediction sets for 11,303 bank customers</h4>
+ <p class="sub">Choose the error rate you accept and whether one threshold serves both classes or each class gets its own. The bar shows what share of customers get each kind of set; the table shows how often the set contains the truth. Data: bank marketing; gradient boosting trained on 25,431 customers, calibrated on 8,477 others.</p>
+ <p class="try"><b>Try</b> 10% with one threshold: the coverage is on target overall and poor for the subscribers. Switch to one threshold per class: both rows come close to the target, and the share of “both” sets jumps. Lower the error rate to 5% and watch the sets grow.</p>
+</section>
+
+<p>A set with both answers is useful information. It marks the customers, patients or documents for which the model should not decide alone, and it can route them to a person or a second test. Three cautions. The guarantee assumes that new rows resemble the calibration rows, so it breaks under drift (unit 21) and must be recalibrated with recent data. The calibration rows are spent: they train nothing. And the same idea gives intervals for numbers, such as conformalised quantile regression for the forecasts of unit 18. The open-source library MAPIE implements these methods for scikit-learn models.</p>
+
 <h3>Tune it</h3>
 <table class="t">
  <tr><th>Setting</th><th>What it does</th><th>Guidance</th></tr>
@@ -160,6 +190,7 @@
  <tr><td>Decision threshold</td><td>Selects the operating point on a fixed ranking.</td><td>From costs if the probabilities are calibrated; otherwise tune on validation data with <code>TunedThresholdClassifierCV</code>.</td></tr>
  <tr><td>Calibration method</td><td>Sigmoid or isotonic map from score to probability.</td><td>Sigmoid below about 1,000 calibration rows, isotonic above; <code>CalibratedClassifierCV</code>.</td></tr>
  <tr><td>Selection metric</td><td>Decides what tuning optimises.</td><td>Average precision for ranking rare positives; log-loss or Brier when the probabilities are used.</td></tr>
+ <tr><td>Conformal error rate \(\alpha\)</td><td>Sets the promised coverage \(1 - \alpha\) of prediction sets.</td><td>One threshold per class when a class is rare; recalibrate on recent data after drift.</td></tr>
 </table>
 
 <div data-code="setup"></div>
@@ -167,6 +198,7 @@
 <div data-code="remedies"></div>
 <div data-code="cost"></div>
 <div data-code="calib"></div>
+<div data-code="conformal"></div>
 
 <section class="apply">
  <h3>Apply it</h3>

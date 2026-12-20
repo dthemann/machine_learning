@@ -240,3 +240,4 @@ table.sym td:nth-child(2){font-style:italic;color:var(--mute)}
 .bx.in{border-color:var(--ink);background:var(--hi);color:var(--hiink)}
 
 .rawtex{font-family:var(--mono);font-size:.82em;white-space:pre-wrap;overflow-wrap:anywhere}.fx .eq.rawtex{font-size:14px}
+.t td.bad{color:var(--bad);font-weight:650}

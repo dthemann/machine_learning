@@ -98,6 +98,41 @@
  <tr><td>Trees, forests, boosting</td><td>not needed: splits depend on order only</td><td>ordinal codes or native categorical support</td><td>native in histogram boosting; otherwise impute</td></tr>
 </table>
 
+<h3>Making features, and choosing among them</h3>
+<p class="plain">A model can only use what the columns say, and the raw columns are often not the most telling form. A district's total number of rooms mostly says how many houses it has. Divided by the number of households, it says how large the homes are. Building such columns from knowledge of the subject is called feature engineering. The opposite task, keeping only some columns out of many, is called feature selection. It has a trap: among many useless columns, a few always look useful by pure chance.</p>
+<p><b>Feature engineering</b> turns raw columns into columns that carry the relationship more directly. Common kinds:</p>
+<ul>
+ <li><b>Ratios and rates:</b> rooms per household, debt per income, sales per sales representative.</li>
+ <li><b>Logarithms</b> of strongly skewed counts and amounts, so that doubling has the same effect everywhere.</li>
+ <li><b>Domain distances and times:</b> kilometres to the nearest city, days since the last purchase, age at diagnosis.</li>
+ <li><b>Aggregates over history:</b> the number of orders in the last 90 days, a patient's number of earlier prescriptions. These are fitted on past rows only, or they leak (see below).</li>
+</ul>
+<p>On the housing data, three ratios per household, logarithms of the four count columns and the distances to San Francisco and Los Angeles were added. Each model was then cross-validated five times:</p>
+<figure data-fig="engineer"><figcaption><b>Cross-validated error with three sets of features, thousand dollars</b> (five folds, 20,640 California districts). Lower is better. Data: California housing (Pace and Barry, 1997).</figcaption></figure>
+<p>The linear model gains most, from 68.9 to 65.9 thousand dollars, because it cannot build ratios or curved effects by itself. Gradient boosting (unit 12) improves less, from 47.7 to 45.8. A tree splits one column at a time, so it can approximate a ratio only with many splits, and a ready-made ratio still saves it work. The gap between the two model families stays much larger than any gain from the features. A good feature helps a good model, but it rarely makes a weak model strong.</p>
+<p><b>Feature selection</b> keeps a subset of the columns. It pays when columns are expensive to collect, when the model must be explained column by column, or when there are many more columns than rows. Three families exist:</p>
+<table class="t">
+ <tr><th>Family</th><th>How it chooses</th><th>Strength</th><th>Weakness</th></tr>
+ <tr><td>Filter</td><td>Scores each column on its own: correlation, F-test, mutual information</td><td>Fast, independent of the model</td><td>Misses columns that matter only together</td></tr>
+ <tr><td>Wrapper</td><td>Tries subsets with the model: forward selection, recursive feature elimination</td><td>Finds combinations that work for this model</td><td>Slow; with many candidates it overfits the validation score</td></tr>
+ <tr><td>Embedded</td><td>Selection happens during fitting: the lasso (unit 4), the importances of a forest (unit 11)</td><td>One fit, accounts for the other columns</td><td>Unstable when columns are correlated</td></tr>
+</table>
+
+<div class="fx">
+ <h4>The best of many useless columns</h4>
+ <div class="eq">\T{max}{\max_{j \le p} |r_j|} \approx\nobreak \T{root}{\sqrt{\frac{2 \ln \T{p}{p}}{\T{n}{n}}}}</div>
+ <p class="say"><b>Read it as:</b> “among p columns of pure noise, the strongest correlation with the target is about the square root of two times the logarithm of p, divided by n”.</p>
+ <dl>
+  <dt data-t="p">p</dt><dd><b>The number of candidate columns</b> that are searched.</dd>
+  <dt data-t="n">n</dt><dd><b>The number of rows.</b></dd>
+  <dt data-t="max">\max_{j \le p} |r_j|</dt><dd><b>The largest absolute correlation</b> between any of the \(p\) columns and the target, when none of them is related to it.</dd>
+  <dt data-t="root">\sqrt{2 \ln p / n}</dt><dd><b>The rule of thumb</b> from the theory of extreme values. It grows only slowly with \(p\), through the logarithm, and shrinks with more rows. For realistic sizes it overstates the true value by about a tenth.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> 200 rows and 1,000 noise columns: \(\sqrt{2 \cdot \ln 1{,}000 / 200} = \sqrt{2 \cdot 6.91 / 200} = 0.26\). In a simulation, averaged over 40 draws, the best column reached 0.24. A correlation of 0.24 between a single column and the target would look promising in a report, and here it is pure chance. With 10,000 columns the best reaches 0.28.</p></div>
+</div>
+
+<p>This is why the choice of columns is part of the model and must be made inside cross-validation, refitted on the training folds of every split. The next section shows what happens otherwise.</p>
+
 <h3>Leakage: when training data knows too much</h3>
 <p class="plain">Leakage is cheating without meaning to. Somewhere, a piece of the answer or a piece of the test data has slipped into what the model learns from. The measured score looks wonderful, and the model disappoints as soon as it is used for real.</p>
 <p>Leakage means the model was fitted with information that will not be available when it is used. The validation score rises, sometimes spectacularly, and performance in use does not follow. It arrives by three main routes.</p>
@@ -147,6 +182,8 @@
 <div data-code="leak"></div>
 <p>The score in this output is the AUC, a ranking quality between 0.5 (guessing) and 1 (perfect) that unit 5 explains. An AUC of 0.935 falls to 0.798 once the feature that is only known afterwards is removed. The second number is the one a campaign planner can expect. No algorithm detects this kind of leak; it takes someone who knows when each field is written.</p>
 <div data-code="select"></div>
+<div data-code="engineer"></div>
+<div data-code="best"></div>
 
 <section class="apply">
  <h3>Apply it</h3>

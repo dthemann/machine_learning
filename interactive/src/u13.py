@@ -82,6 +82,26 @@ print(f"best inner CV RMSE, as reported by the search: {-inner.best_score_:.2f}"
 print(f"outer-fold RMSE of the tuned procedure:        {outer.mean():.2f}   (folds: {outer.round(2)})")
 print(f"test RMSE of the tuned model:                  {test_rmse(inner):.2f}")
 
+# %% paired | Is the winner really better? A paired comparison with a corrected test
+#: Ten repeats of 5-fold cross-validation on all training districts, the same folds for both models: default settings against min_samples_leaf=30.
+from scipy import stats
+from sklearn.compose import make_column_transformer, make_column_selector
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.impute import SimpleImputer
+from sklearn.pipeline import make_pipeline
+from sklearn.model_selection import RepeatedKFold
+prepare = make_column_transformer((OneHotEncoder(handle_unknown="ignore"), make_column_selector(dtype_exclude="number")),
+                                  (make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), make_column_selector(dtype_include="number")))
+folds = RepeatedKFold(n_splits=5, n_repeats=10, random_state=0)
+rmse = lambda m: -cross_val_score(make_pipeline(prepare, m), X, y, cv=folds, scoring=scoring)
+d = rmse(HistGradientBoostingRegressor(min_samples_leaf=30, random_state=0)) - rmse(HistGradientBoostingRegressor(random_state=0))
+for repeats in (1, 3, 10):
+    x = d[: 5 * repeats]; J = len(x); mean, s = x.mean(), x.std(ddof=1)
+    t_naive = mean / (s / np.sqrt(J))                                   # treats the folds as independent
+    t_corr = mean / np.sqrt((1 / J + 0.2 / 0.8) * s ** 2)              # Nadeau and Bengio: test share / training share = 0.2 / 0.8
+    print(f"{repeats:>2} repeats, {J:>2} differences: mean {mean:+.3f}   naive p {2 * stats.t.sf(abs(t_naive), J - 1):.4f}"
+          f"   corrected p {2 * stats.t.sf(abs(t_corr), J - 1):.3f}")
+
 # %% nb1 | Optuna's view of the search
 import matplotlib.pyplot as plt
 vals = [t.value for t in study.trials]

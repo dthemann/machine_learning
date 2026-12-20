@@ -24,7 +24,10 @@ const G = {
   '17': '<path d="M8 42V6M8 42h50" class="s"/><path d="M12 38 54 10" class="h2"/><g class="d"><circle cx="22" cy="22"/><circle cx="36" cy="30"/><circle cx="40" cy="12"/></g>',
   '18': '<path d="M4 34l8-10 8 6 8-14 8 8" class="s"/><path d="M36 24l8-12 8 6 8-10" class="h2" stroke-dasharray="4 3"/>',
   '19': '<g class="s"><path d="M10 12 32 8M10 12l22 16M10 12l22 28M10 36 32 8M10 36l22-8M10 36l22 4M32 8l22 16M32 28l22-4M32 40 54 24"/></g><g class="d"><circle cx="10" cy="12"/><circle cx="10" cy="36"/><circle cx="32" cy="8"/><circle cx="32" cy="28"/><circle cx="32" cy="40"/></g><circle cx="54" cy="24" r="4" class="h"/>',
-  '20': '<rect x="10" y="30" width="44" height="9" rx="2" class="s"/><rect x="10" y="18" width="44" height="9" rx="2" class="s"/><rect x="10" y="6" width="44" height="9" rx="2" class="h"/>'
+  '20': '<rect x="10" y="30" width="44" height="9" rx="2" class="s"/><rect x="10" y="18" width="44" height="9" rx="2" class="s"/><rect x="10" y="6" width="44" height="9" rx="2" class="h"/>',
+  '21': '<path d="M6 40h52M6 40V6" class="s"/><path d="M8 30l8-2 8 1 8-3" class="s"/><path d="M32 26l8-8 8-6 8-4" class="h2"/><path d="M32 6v34" class="s" stroke-dasharray="3 3"/>',
+  '22': '<path d="M32 6v34M14 14h36M22 40h20" class="s"/><path d="M14 14 6 28h16z" class="s"/><path d="M50 14l-8 14h16z" class="h"/>',
+  '23': '<path d="M8 38h10l6-10h10l6-10h10l6-10" class="s"/><circle cx="8" cy="38" r="3" class="h"/><circle cx="56" cy="8" r="4" class="h"/><path d="M16 44h40" class="h2"/>'
 };
 const glyph = id => `<svg viewBox="0 0 64 48" aria-hidden="true"><style>.s{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.h{fill:var(--hi);stroke:currentColor;stroke-width:2}.h2{fill:none;stroke:var(--hi);stroke-width:3.5;stroke-linecap:round}.d circle{r:2.6px;fill:currentColor}</style>${G[id]}</svg>`;
 const hm = m => `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
@@ -34,16 +37,16 @@ function index() {
   const done = new Set(C.done()), box = document.getElementById('parts'); box.replaceChildren();
   C.PARTS.forEach((name, pi) => {
     const us = C.UNITS.filter(u => u.part === pi), min = us.reduce((s, u) => s + u.min, 0);
-    box.append($('div', { class: 'part' }, $('h3', null, $('i', { text: 'PART ' + 'I II III IV V'.split(' ')[pi] }), name, $('small', { text: `${us.length} units · ${hm(min)}` })),
+    box.append($('div', { class: 'part' }, $('h3', null, $('i', { text: 'PART ' + 'I II III IV V VI'.split(' ')[pi] }), name, $('small', { text: `${us.length} units · ${hm(min)}` })),
       $('div', { class: 'cards' }, us.map(u => $('a', { class: 'card' + (done.has(u.id) ? ' dn' : '') + (+u.id > C.READY ? ' soon' : ''), href: '#unit-' + u.id, html: glyph(u.id) }, $('b', { text: `${+u.id}. ${u.t}` }), $('p', { text: u.s }), $('span', { class: 'mt' }, $('span', { text: u.min + ' min' }), $('span', { text: +u.id > C.READY ? 'in preparation' : u.data })), $('span', { class: 'ck', 'aria-label': done.has(u.id) ? 'completed' : 'not yet completed' }))))));
   });
   const next = C.UNITS.find(u => !done.has(u.id)), res = document.getElementById('resume');
   if (next && done.size) { res.href = '#unit-' + next.id; res.textContent = `Continue with unit ${+next.id}`; } else if (!next) { res.href = '#index'; res.textContent = 'All units complete'; }
 }
 function plan() {
-  const weeks = [['Week 1', '01', '05'], ['Week 2', '06', '10'], ['Week 3', '11', '15'], ['Week 4', '16', '20']], tb = document.getElementById('planTab');
+  const weeks = [['Week 1', '01', '05'], ['Week 2', '06', '10'], ['Week 3', '11', '15'], ['Week 4', '16', '19'], ['Week 5', '20', '23']], tb = document.getElementById('planTab');
   tb.replaceChildren($('tr', null, $('th', { text: 'Week' }), $('th', { text: 'Units' }), $('th', { text: 'What you can do afterwards' }), $('th', { class: 'n', text: 'Core time' })));
-  const after = ['Frame a prediction problem, prepare data safely, fit linear and logistic models, and read their metrics.', 'Validate properly and say how sure a score is. Use k-NN, naive Bayes, support vector machines and decision trees.', 'Use forests and boosting, tune them systematically, set decision thresholds on calibrated probabilities, and explain a model.', 'Find structure without labels, forecast with honest backtests, and train or fine-tune a small network.'];
+  const after = ['Frame a prediction problem, prepare data safely, fit linear and logistic models, and read their metrics.', 'Validate properly and say how sure a score is. Use k-NN, naive Bayes, support vector machines and decision trees.', 'Use forests and boosting, tune them systematically, set decision thresholds on calibrated probabilities, and explain a model.', 'Find groups and unusual points without labels, reduce dimensions, forecast with honest backtests, and train a small network.', 'Fine-tune a pretrained model, watch a model in production, check it for fairness, and carry one case from the question to the monitoring plan.'];
   weeks.forEach(([w, a, b], i) => { const us = C.UNITS.filter(u => u.id >= a && u.id <= b); tb.append($('tr', null, $('td', { text: w }), $('td', { text: `${+a}–${+b}: ` + us.map(u => u.t.split(':')[0]).join(' · ') }), $('td', { text: after[i] }), $('td', { class: 'n', text: hm(us.reduce((s, u) => s + u.min, 0)) }))); });
   tb.append($('tr', null, $('td', { text: 'Total' }), $('td'), $('td'), $('td', { class: 'n', text: hm(C.UNITS.reduce((s, u) => s + u.min, 0)) })));
 }
@@ -52,16 +55,17 @@ function dataTable() {
     ['Palmer penguins', 'one penguin: species, bill, flipper, body mass', '344 (333 complete)', '1, 2, 5, 7, 8, 10, 11, 16', 'Gorman, Williams & Fraser 2014; palmerpenguins (CC0)'],
     ['California housing', 'one 1990 census block group: location, rooms, income, median house value', '20,640', '2, 12, 13, 15, 16', 'Pace & Barry 1997, StatLib'],
     ['Handwritten digits', 'one 8×8 grey-scale image of a digit', '1,797', '17, 19', 'Alpaydin & Kaynak, UCI (bundled with scikit-learn)'],
-    ['Breast-cancer diagnostics', 'one tumour: 30 measurements of cell nuclei, benign or malignant', '569', '2, 5, 9, 17', 'Wolberg, Street & Mangasarian, UCI Wisconsin Diagnostic'],
+    ['Breast-cancer diagnostics', 'one tumour: 30 measurements of cell nuclei, benign or malignant', '569', '2, 5, 9, 16, 17', 'Wolberg, Street & Mangasarian, UCI Wisconsin Diagnostic'],
     ['Diabetes progression', 'one patient: age, sex, BMI, blood pressure, six serum values, progression after a year', '442', '3, 4', 'Efron, Hastie, Johnstone & Tibshirani 2004'],
     ['ESOL solubility', 'one molecule: structure descriptors and measured log solubility', '1,128', '6, 7, 11', 'Delaney 2004, via MoleculeNet'],
-    ['Telco churn', 'one telecom customer: contract, services, charges, churned or not', '7,043', '10, 11, 15', 'IBM sample data'],
-    ['Bank marketing', 'one phone contact in a term-deposit campaign, subscribed or not', '45,211', '2, 6, 14', 'Moro, Cortez & Rita 2014, UCI'],
+    ['Telco churn', 'one telecom customer: contract, services, charges, churned or not', '7,043', '10, 11, 15, 23', 'IBM sample data'],
+    ['Bank marketing', 'one phone contact in a term-deposit campaign, subscribed or not', '45,211', '2, 6, 14, 21', 'Moro, Cortez & Rita 2014, UCI'],
     ['Bike sharing', 'one day in Washington DC: weather, calendar, rentals', '731', '4, 12, 18, 19', 'Fanaee-T & Gama 2013, UCI'],
     ['Airline passengers', 'one month 1949–1960: international passengers', '144', '18', 'Box & Jenkins 1976'],
     ['SMS spam', 'one text message, spam or not', '5,574', '8, 20', 'Almeida, Gómez Hidalgo & Yamakami 2011, UCI'],
     ['Rated sentence pairs', 'two English sentences with a similarity rating by people, 0 to 5', '8,628 (1,379 for testing)', '20', 'STS Benchmark: Cer and others 2017'],
-    ['Pretrained word vectors', 'one English word as 50 numbers, learned from 6 billion words of text', '6,650 and 14,017 words', '20', 'GloVe: Pennington, Socher & Manning 2014']];
+    ['Pretrained word vectors', 'one English word as 50 numbers, learned from 6 billion words of text', '6,650 and 14,017 words', '20', 'GloVe: Pennington, Socher & Manning 2014'],
+    ['Loan applications (simulated)', 'one loan application: income, debt, credit history, postcode area, group, past decision and repayment', '6,000', '22', 'simulated by data/make_datasets.py of this repository, with a documented bias']];
   const tb = document.getElementById('dataTab');
   const pad = i => i === 3 ? 'padding-left:22px' : null;
   tb.replaceChildren($('tr', null, ...['Dataset', 'One row is', 'Rows', 'Used in units', 'Source'].map((h, i) => $('th', { text: h, class: i === 2 ? 'n' : '', style: pad(i) }))), ...rows.map(r => $('tr', null, ...r.map((c, i) => $('td', { text: c, class: i === 2 ? 'n' : '', style: pad(i) })))));

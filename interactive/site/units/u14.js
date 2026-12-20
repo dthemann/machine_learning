@@ -1,5 +1,26 @@
 C.unit('14', {
   labs: {
+    async conformal({ ctl, out }) {
+      const D = await C.data('u14x'), cal = { 0: D.cal['0'].map(v => v / 1e6), 1: D.cal['1'].map(v => v / 1e6) }, all = [...cal[0], ...cal[1]].sort((a, b) => a - b);
+      const pt = D.test_p.map(v => v / 1e6), yt = Array.from(D.test_y, Number), N = pt.length;
+      let alpha = 0.1, per = false;
+      const thr = (s, a) => { const k = Math.ceil((s.length + 1) * (1 - a)); return s[Math.min(k, s.length) - 1]; };
+      C.slider(ctl, { label: 'Accepted error rate', min: 0.01, max: 0.3, step: 0.01, value: alpha, fmt: v => `${Math.round(v * 100)}% (coverage ${Math.round((1 - v) * 100)}%)`, on: v => { alpha = v; draw(); } });
+      C.seg(ctl, { label: 'Thresholds', options: [['one', 'One for both classes'], ['per', 'One per class']], value: 'one', on: v => { per = v === 'per'; draw(); } });
+      const say = C.msg(ctl);
+      const bar = C.$('div'), tb = C.$('div'); out.append(bar, tb);
+      function draw() {
+        const q0 = per ? thr(cal[0], alpha) : thr(all, alpha), q1 = per ? thr(cal[1], alpha) : q0;
+        let n = { no: 0, yes: 0, both: 0, empty: 0 }, cov = [0, 0], cnt = [0, 0];
+        for (let i = 0; i < N; i++) { const inNo = pt[i] <= q0, inYes = 1 - pt[i] <= q1; n[inNo && inYes ? 'both' : inNo ? 'no' : inYes ? 'yes' : 'empty']++; cnt[yt[i]]++; if (yt[i] ? inYes : inNo) cov[yt[i]]++; }
+        bar.replaceChildren();
+        C.hbars(bar, { items: [['no', 'set {no}', '--c1'], ['yes', 'set {yes}', '--c2'], ['both', 'set {no, yes}', '--c3'], ['empty', 'empty set', '--c5']].map(([k, label, c]) => ({ label, v: n[k] / N, c, text: C.pct(n[k] / N) })), domain: [0, 1], left: 130, w: 620, rowH: 28, tf: v => Math.round(v * 100) + '%', xl: `share of ${C.big(N)} test customers`, label: 'Kinds of prediction set' });
+        const c = (cov[0] + cov[1]) / N, c0 = cov[0] / cnt[0], c1 = cov[1] / cnt[1], tgt = 1 - alpha, mark = v => v >= tgt - 0.03 ? '' : ' class="bad"';
+        tb.innerHTML = `<table class="t"><tr><th>Customers</th><th>Number</th><th>Set contains the truth</th><th>Target</th></tr><tr><td>All</td><td>${C.big(N)}</td><td${mark(c)}>${C.pct(c)}</td><td>${C.pct(tgt, 0)}</td></tr><tr><td>Did not subscribe</td><td>${C.big(cnt[0])}</td><td${mark(c0)}>${C.pct(c0)}</td><td>${per ? C.pct(tgt, 0) : '–'}</td></tr><tr><td>Subscribed</td><td>${C.big(cnt[1])}</td><td${mark(c1)}>${C.pct(c1)}</td><td>${per ? C.pct(tgt, 0) : '–'}</td></tr></table>`;
+        say(per ? `Thresholds: <b>${q0.toFixed(3)}</b> for “no”, <b>${q1.toFixed(3)}</b> for “yes”. ${C.pct(n.both / N, 0)} of the customers get both answers.` : `Threshold <b>${q0.toFixed(3)}</b>. The subscribers are covered only ${C.pct(c1, 0)} of the time.`);
+      }
+      draw();
+    },
     prev({ ctl, out }) {
       const N = 100000, pf = v => v < 0.001 ? (v * 100).toFixed(2) + '%' : v < 0.1 ? (v * 100).toFixed(1) + '%' : Math.round(v * 100) + '%';
       const sP = C.slider(ctl, { label: 'Prevalence', min: -4, max: -0.3, step: 0.05, value: 0.1, log: true, fmt: pf, on: draw }), sSe = C.slider(ctl, { label: 'Sensitivity (recall)', min: 0.5, max: 0.999, step: 0.001, value: 0.95, fmt: v => (v * 100).toFixed(1) + '%', on: draw }), sSp = C.slider(ctl, { label: 'Specificity', min: 0.5, max: 0.999, step: 0.001, value: 0.95, fmt: v => (v * 100).toFixed(1) + '%', on: draw });

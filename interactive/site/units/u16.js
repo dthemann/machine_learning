@@ -103,6 +103,33 @@ C.unit('16', {
           : `${nc} dense areas. ${C.pct(noise / n, 0)} of the districts, mostly rural, stay unassigned.`);
       }
       draw();
+    },
+    async anomaly({ ctl, out }) {
+      const D = await C.data('u16a'), GX = D.grid.x, GY = D.grid.y, nx = GX.length, ny = GY.length, CODE = '0123456789abcdefghijklmnopqrstuvwxyz';
+      const NAME = { iforest: 'Isolation forest', lof: 'Local outlier factor', knn: 'Distance to 10th neighbour', mahal: 'Robust Mahalanobis' };
+      let det = 'iforest', di = 0, share = 3;
+      C.seg(ctl, { label: 'Detector', options: [['iforest', 'Isolation forest'], ['lof', 'LOF'], ['knn', 'k-NN distance'], ['mahal', 'Mahalanobis']], value: det, on: v => { det = v; draw(); } });
+      C.slider(ctl, { label: 'Flag the most unusual', min: 1, max: 15, step: 1, value: share, fmt: v => v + '% of tumours', on: v => { share = v; draw(); } });
+      C.button(ctl, { label: 'Draw ten other malignant tumours', on: () => { di = (di + 1) % D.draws.length; draw(); } });
+      const say = C.msg(ctl), st = C.stats(ctl, [['flag', 'Tumours flagged'], ['hit', 'Malignant among them'], ['ap', 'Average precision of the ranking']]);
+      const p = C.plot(out, { w: 620, h: 540, x: [-3.4, 4.6], y: [-2.6, 5], xl: 'worst area (logged, standardised)', yl: 'worst concave points (logged, standardised)', grid: false, table: false, label: 'Anomaly scores of a detector over two tumour measurements' }), fld = C.field(p, { res: 4 });
+      C.legend(out, [{ label: 'benign', c: '--c1' }, { label: 'malignant', c: '--c2' }, { label: 'flagged for review', c: '--ink', shape: 'ho' }, { label: 'stronger tint: more unusual', c: C.seq(0.85) }]);
+      const cell = (x, y) => { const i = Math.round((x - GX[0]) / (GX[1] - GX[0])), j = Math.round((y - GY[0]) / (GY[1] - GY[0])); return i < 0 || j < 0 || i >= nx || j >= ny ? 0 : j * nx + i; };
+      function draw() {
+        const R = D.draws[di], S = R.det[det], g = S.grid, n = S.s.length, k = Math.max(1, Math.round(n * share / 100));
+        fld.draw((x, y) => CODE.indexOf(g[cell(x, y)]) / 35, { rgba: t => { const q = Math.floor(t * 8) / 8, c = C.seqRGB(q); return [c[0], c[1], c[2], 0.04 + 0.62 * q * q]; } });
+        const order = S.s.map((v, i) => i).sort((a, b) => S.s[b] - S.s[a]), flag = new Set(order.slice(0, k)), mal = Array.from(R.mal, Number);
+        const hits = order.slice(0, k).filter(i => mal[i]).length;
+        p.clear();
+        const idx = S.s.map((v, i) => i), ben = idx.filter(i => !mal[i]), bad = idx.filter(i => mal[i]);
+        p.dots(ben.map(i => R.x[i]), ben.map(i => R.y[i]), { c: '--c1', r: 3.2, tip: j => `benign tumour<br>score rank ${order.indexOf(ben[j]) + 1} of ${n}` });
+        const fl = [...flag]; p.dots(fl.map(i => R.x[i]), fl.map(i => R.y[i]), { c: '--ink', r: 7, hollow: true });
+        p.dots(bad.map(i => R.x[i]), bad.map(i => R.y[i]), { c: '--c2', r: 5, tip: j => `<b>malignant</b><br>score rank ${order.indexOf(bad[j]) + 1} of ${n}` });
+        st.set('flag', String(k), `${share}% of ${n}`); st.set('hit', `${hits} of 10`, `precision ${C.pct(hits / k, 0)} · random: ${C.pct(10 / n, 1)}`, hits >= 5 ? 'good' : hits <= 1 ? 'bad' : '');
+        st.set('ap', S.ap.toFixed(2), 'random order: 0.03');
+        say(`${NAME[det]}, draw ${di + 1} of ${D.draws.length}: the ${k} most unusual tumours include <b>${hits}</b> of the 10 malignant ones.`);
+      }
+      draw();
     }
   },
   figs: {
@@ -130,7 +157,8 @@ C.unit('16', {
     { q: 'You run k-means on customers with two features: annual revenue in euros and number of orders per year. The clusters turn out to be pure revenue bands. Why?', o: ['k-means can only use one feature', 'Euclidean distance is dominated by the feature with the largest numeric spread, so revenue decides every assignment', 'The number of clusters was too small', 'Orders per year is a count and cannot be clustered'], a: 1, why: 'A difference of 10,000 euros outweighs any difference in order counts. Standardise the features, or transform them, so that each contributes on a comparable scale. In the first lab, unticking “standardise” turns the clusters into bands of body mass for the same reason.' },
     { q: 'For the penguins the silhouette is highest at k = 2, yet there are three species. What is the right reading?', o: ['The silhouette is wrong', 'There are really only two species', 'Two groups are the most clearly separated structure in this geometry; whether two, three or six clusters are right depends on the purpose', 'k-means failed to converge'], a: 2, why: 'The silhouette answers a geometric question, and the gap between Gentoo and the two smaller species is the widest in the data. Three clusters approximate species and six approximate species and sex. An index cannot decide which level is useful.' },
     { q: 'On four penguin measurements a Gaussian mixture reaches an ARI of 0.96 against the species, k-means 0.80. Which property of the data explains the difference?', o: ['The mixture uses the species labels', 'The species form elongated, correlated clouds, which full covariance matrices model and round k-means clusters cut', 'k-means was not standardised', 'Mixtures always beat k-means'], a: 1, why: 'Within a species, bigger birds have longer bills, longer flippers and more mass, so each species is a stretched ellipsoid. A mixture with full covariances fits that shape. k-means measures plain Euclidean distance to a centre and splits such clouds. With round clusters the two methods would agree.' },
-    { q: 'k-means with k = 3 on uniformly random points returns three neat groups with a silhouette near 0.4. What follows?', o: ['The random data contain three clusters', 'A silhouette of 0.4 proves structure', 'Clustering algorithms return clusters whether or not groups exist; a result needs stability and usefulness before it counts as a finding', 'k should be increased until the silhouette falls'], a: 2, why: 'k-means partitions any cloud of points into k compact cells, and compact cells score a decent silhouette. Check whether other samples reproduce the clusters, whether a second method agrees, and whether the clusters differ in something that was not used to form them.' }
+    { q: 'k-means with k = 3 on uniformly random points returns three neat groups with a silhouette near 0.4. What follows?', o: ['The random data contain three clusters', 'A silhouette of 0.4 proves structure', 'Clustering algorithms return clusters whether or not groups exist; a result needs stability and usefulness before it counts as a finding', 'k should be increased until the silhouette falls'], a: 2, why: 'k-means partitions any cloud of points into k compact cells, and compact cells score a decent silhouette. Check whether other samples reproduce the clusters, whether a second method agrees, and whether the clusters differ in something that was not used to form them.' },
+    { q: 'An anomaly detector is run on 10,000 transactions, of which about 20 are fraudulent. The review team can check 50 a day. Which number tells you best whether the detector helps?', o: ['Its accuracy', 'Its ROC AUC', 'The number of frauds among the 50 highest scores, against the 0.1 expected at random', 'The contamination setting'], a: 2, why: 'With 0.2% fraud, accuracy is meaningless and a good ROC AUC can still hide a poor top of the list. Precision at the review budget answers the team’s question directly: 50 random checks would find 0.1 frauds on average.' }
   ]
 });
 })();

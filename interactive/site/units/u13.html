@@ -112,6 +112,32 @@
 <figure data-fig="optimism"><figcaption><b>The more configurations you try, the more the winner's score flatters it.</b> Random search with 300 training and 100 validation districts. The true error of every fitted model is measured on 8,000 other districts. With one configuration the validation score is unbiased. After 150 it understates the true error by seven thousand dollars, and the true error of the winner stopped improving after about a dozen trials. Averages over 20 samples; California housing, computed with scikit-learn.</figcaption></figure>
 <p>There are two clean ways out. Keep a test set that the search never sees and score the final model on it once. Or use <b>nested cross-validation</b>: an outer loop splits the data, and the entire search runs inside each outer training part. The outer scores then estimate how the whole procedure, search included, performs on new data. In the code below the search reports 53.7 for its winner, and the outer folds measure 55.4 for the same procedure: the winner's score was about 3% too good.</p>
 
+<h3>Is the winner really better?</h3>
+<p class="plain">At the end of a search, two candidates often differ by a hair. Is the difference real, or did the folds happen to favour one of them? The usual statistical test answers too confidently, because it treats every fold as fresh evidence, while the folds share most of their training rows. Worse, repeating the cross-validation more often makes that test ever more confident without adding any new data. A corrected version of the test fixes this.</p>
+<p>Compare two models on the same folds, so that each fold gives a <b>paired difference</b> \(d_j\) between their scores. The ordinary paired t-test divides the mean difference by its standard error \(s / \sqrt{J}\). This assumes that the \(J\) differences are independent. They are not: in 5-fold cross-validation any two training sets share three quarters of their rows, and repeated splits reuse the same rows again and again. Nadeau and Bengio (2003) proposed a correction that keeps the test honest.</p>
+
+<div class="fx">
+ <h4>The corrected resampled t statistic</h4>
+ <div class="eq">\T{t}{t} = \frac{\T{d}{\bar d}}{\sqrt{\Bigl( \T{J}{\frac{1}{J}} + \T{ratio}{\frac{n_{\text{test}}}{n_{\text{train}}}} \Bigr) \cdot\nobreak \T{s}{s^2}}}</div>
+ <p class="say"><b>Read it as:</b> “the mean difference, divided by the square root of one over the number of differences plus the ratio of test rows to training rows, times the variance of the differences”.</p>
+ <dl>
+  <dt data-t="d">\bar d</dt><dd><b>The mean of the paired differences</b> in score, one per fold and repeat.</dd>
+  <dt data-t="s">s^2</dt><dd><b>The variance of the differences:</b> how much they vary from fold to fold.</dd>
+  <dt data-t="J">\frac{1}{J}</dt><dd><b>One over the number of differences.</b> The ordinary test uses only this term, which goes to zero as repeats are added.</dd>
+  <dt data-t="ratio">\frac{n_{\text{test}}}{n_{\text{train}}}</dt><dd><b>The correction:</b> test rows per training row in each split, 0.2 / 0.8 = 0.25 for 5 folds. It does not shrink with more repeats, so the uncertainty cannot fall below what the data allow.</dd>
+  <dt data-t="t">t</dt><dd><b>The test statistic,</b> compared with a t distribution with \(J - 1\) degrees of freedom to give a p-value (the statistics course of this project explains p-values).</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers,</b> from the code below. Gradient boosting with at least 30 rows per leaf against the default of 20, over 10 repeats of 5 folds: \(J = 50\), \(\bar d = -0.078\) thousand dollars, \(s = 0.192\). The ordinary test: \(-0.078 / (0.192 / \sqrt{50}) = -2.9\), p = 0.006, “significant”. The corrected test: \(-0.078 / \sqrt{(1/50 + 0.25) \cdot 0.192^2} = -0.78\), p = 0.44.</p></div>
+</div>
+
+<section class="lab" data-lab="repeats">
+ <h4>More repeats, more confidence?</h4>
+ <p class="sub">Each dot is the difference in cross-validated RMSE between two settings of gradient boosting on one fold (thousand dollars; below zero means 30 rows per leaf did better). The bars are 95% intervals for the mean difference: ordinary (narrow) and corrected (wide). Data: California housing, 20,640 districts.</p>
+ <p class="try"><b>Try</b> one repeat, then ten. The ordinary interval shrinks until it excludes zero and the p-value falls below 0.01, although the data are the same 20,640 districts. The corrected interval stays wide and keeps including zero.</p>
+</section>
+
+<p>The difference here is 78 dollars on an error of about 47,000 dollars: even if it were real, it would not matter. Report a comparison as the size of the difference with an honest interval, not as a p-value alone. For the final decision between two finalists, a held-out test set with a bootstrap of the paired difference (unit 6) is simpler and just as sound. And if the two are this close, choose the simpler or cheaper model.</p>
+
 <h3>Which strategy when</h3>
 <table class="t">
  <tr><th>Situation</th><th>Strategy</th><th>Tools</th></tr>
@@ -128,6 +154,7 @@
 <div data-code="halving"></div>
 <div data-code="optuna"></div>
 <div data-code="nested"></div>
+<div data-code="paired"></div>
 <p>Put the outputs side by side. The default settings score 54.7; grid, random and Bayesian search with 81 trials each reach 53.3 to 53.7. On this problem a sensible grid is as good as random search: the textbook advantage of random search needs a setting whose best value falls between the grid lines, and here the valley is wide. Tuning buys about 2% here, which is typical when the defaults are well chosen, and less than the gap between a forest and boosting in unit 12 or between descriptors in unit 6. Successive halving used 15% of the trees and ended at 55.1, slightly worse than the defaults, for the reason shown in the second lab. The test RMSE of every tuned model is lower than its cross-validated score because the final model is refitted on all 4,000 rows while each fold trains on 2,667, and because this test set happens to be a little easier; the comparison that matters is between the inner and the outer cross-validation.</p>
 
 <section class="apply">

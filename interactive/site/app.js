@@ -155,7 +155,8 @@ C.heat = (parent, o) => {
   return h;
 };
 
-/* horizontal bars with labels on the left; items: [{label, v, lo, hi, c}] */
+/* horizontal bars with labels on the left; items: [{label, v, lo, hi, c, tick, text}]. A value beyond o.domain is drawn to the edge and labelled
+   with its true value; tick draws a short grey mark (a reference value) on the row; o.marks = [{v, label}] draws dashed vertical guide lines. */
 C.hbars = (parent, o) => {
   const n = o.items.length, W = o.w || 560, rowH = o.rowH || 26, m = { l: o.left || 150, r: 54, t: 6, b: o.xl ? 40 : 22 }, H = m.t + m.b + rowH * n, vs = o.items.flatMap(it => [it.v, it.lo, it.hi]).filter(v => v != null), lo0 = Math.min(0, ...vs), hi0 = Math.max(0, ...vs) || 1, lo = o.domain ? o.domain[0] : lo0 < 0 ? lo0 - (hi0 - lo0) * 0.11 : 0, hi = o.domain ? o.domain[1] : hi0 * 1.02;
   const root = $('div', { class: 'plot' }), pin = $('div', { class: 'pin' }), svg = S('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': o.label || 'Bar chart' }); pin.style.minWidth = '340px'; pin.append(svg); root.append(pin);
@@ -163,10 +164,12 @@ C.hbars = (parent, o) => {
   const X = v => m.l + (v - lo) / (hi - lo) * (W - m.l - m.r), gr = S('g', { class: 'gr' }, svg), ax = S('g', { class: 'ax' }, svg), fmt = o.fmt || (v => String(+v.toPrecision(3)));
   for (const v of nice(lo, hi, 5)) { S('line', { x1: X(v), x2: X(v), y1: m.t, y2: m.t + rowH * n }, gr); const t = S('text', { x: X(v), y: m.t + rowH * n + 15, 'text-anchor': 'middle' }, ax); t.textContent = (o.tf || tickFmt)(v); }
   if (o.xl) { const t = S('text', { x: (m.l + W - m.r) / 2, y: H - 5, 'text-anchor': 'middle', class: 'ttl' }, ax); t.textContent = o.xl; }
-  o.items.forEach((it, i) => { const y = m.t + rowH * i + rowH / 2, bw = Math.min(rowH - 8, 18), x0 = X(0), x1 = X(it.v), r = Math.min(4, Math.abs(x1 - x0)), right = it.v >= 0; const lab = S('text', { x: m.l - 10, y: y + 4, 'text-anchor': 'end', class: 'lb' }, svg); lab.textContent = it.label;
+  for (const mk of o.marks || []) { const e = S('line', { x1: X(mk.v), x2: X(mk.v), y1: m.t - 2, y2: m.t + rowH * n }, svg); e.style.stroke = C.cv(mk.c || '--mute'); e.style.strokeWidth = '1px'; e.style.strokeDasharray = '4 3'; if (mk.label) { const t = S('text', { x: X(mk.v) + 3, y: m.t + rowH * n + 15, 'text-anchor': 'start', class: 'lb' }, svg); t.textContent = mk.label; t.style.fontSize = '11px'; } }
+  o.items.forEach((it, i) => { const y = m.t + rowH * i + rowH / 2, bw = Math.min(rowH - 8, 18), x0 = X(0), x1 = X(Math.min(Math.max(it.v, lo), hi)), r = Math.min(4, Math.abs(x1 - x0)), right = it.v >= 0; const lab = S('text', { x: m.l - 10, y: y + 4, 'text-anchor': 'end', class: 'lb' }, svg); lab.textContent = it.label;
     const d = right ? `M${x0} ${y - bw / 2}H${x1 - r}q${r} 0 ${r} ${r}v${bw - 2 * r}q0 ${r} ${-r} ${r}H${x0}Z` : `M${x0} ${y - bw / 2}H${x1 + r}q${-r} 0 ${-r} ${r}v${bw - 2 * r}q0 ${r} ${r} ${r}H${x0}Z`; S('path', { d }, svg).style.fill = C.cv(it.c || o.c || '--c1');
     if (it.lo != null) { const e = S('line', { x1: X(it.lo), x2: X(it.hi), y1: y, y2: y }, svg); e.style.stroke = 'var(--ink)'; e.style.strokeWidth = '1.5px'; }
-    const val = S('text', { x: (right ? (it.hi != null ? X(Math.max(it.hi, it.v)) : x1) + 6 : (it.lo != null ? X(Math.min(it.lo, it.v)) : x1) - 6), y: y + 4, 'text-anchor': right ? 'start' : 'end', class: 'lb' }, svg); val.textContent = fmt(it.v); });
+    if (it.tick != null) { const tk = S('line', { x1: X(it.tick), x2: X(it.tick), y1: y - bw / 2 - 3, y2: y + bw / 2 + 3 }, svg); tk.style.stroke = C.cv(it.tc || '--ink'); tk.style.strokeWidth = '2.5px'; tk.style.strokeLinecap = 'round'; }
+    const val = S('text', { x: Math.min((right ? Math.max(it.hi != null ? X(Math.max(it.hi, it.v)) : x1, it.tick != null ? X(it.tick) : 0) + 6 : (it.lo != null ? X(Math.min(it.lo, it.v)) : x1) - 6), W - 4), y: y + 4, 'text-anchor': right && x1 + 40 < W ? 'start' : right ? 'end' : 'end', class: 'lb' }, svg); val.textContent = it.text != null ? it.text : fmt(it.v); val.style.paintOrder = 'stroke'; val.style.stroke = 'var(--pan)'; val.style.strokeWidth = '3.5px'; val.style.strokeLinejoin = 'round'; });
   const z = S('line', { x1: X(0), x2: X(0), y1: m.t, y2: m.t + rowH * n }, svg); z.style.stroke = 'var(--axis)';
   return root;
 };
@@ -181,10 +184,10 @@ C.img8 = (vals, size, mode = 'ink', scale = 16) => { const cv = $('canvas', { wi
 C.cm = (parent, names = ['negative', 'positive']) => { const box = $('div', { class: 'cm' }), cell = (d) => { const b = $('b'), s = $('span'); const c = $('div', { class: 'c' + (d ? ' d' : '') }, b, s); return { c, b, s }; }, tn = cell(1), fp = cell(0), fn = cell(0), tp = cell(1); box.append($('div', { class: 'h' }), $('div', { class: 'h', text: 'predicted ' + names[0] }), $('div', { class: 'h', text: 'predicted ' + names[1] }), $('div', { class: 'h', text: 'actual ' + names[0] }), tn.c, fp.c, $('div', { class: 'h', text: 'actual ' + names[1] }), fn.c, tp.c); parent.append(box); return m => { tn.b.textContent = m.tn; tn.s.textContent = 'true negatives'; fp.b.textContent = m.fp; fp.s.textContent = 'false positives'; fn.b.textContent = m.fn; fn.s.textContent = 'false negatives'; tp.b.textContent = m.tp; tp.s.textContent = 'true positives'; }; };
 
 /* ---------- course structure ---------- */
-C.PARTS = ['Foundations', 'Model families', 'Tuning and trust', 'Structure and time', 'Networks'];
+C.PARTS = ['Foundations', 'Model families', 'Tuning and trust', 'Structure and time', 'Networks', 'In practice'];
 C.UNITS = [
   ['01', 0, 40, 'The learning problem and the workflow', 'What a model is, why we hold data back, and what a baseline is for', 'Palmer penguins'],
-  ['02', 0, 50, 'Preparing data without leaking', 'Scaling, encoding, missing values, and the pipeline that keeps test data out of training', 'California housing · bank marketing'],
+  ['02', 0, 55, 'Preparing data without leaking', 'Scaling, encoding, missing values, new features, and the pipeline that keeps test data out of training', 'California housing · bank marketing'],
   ['03', 0, 55, 'Linear regression and regression metrics', 'Least squares, residuals, and what MAE, RMSE and R² each reward', 'Diabetes progression'],
   ['04', 0, 50, 'Regularisation and bias–variance', 'Ridge, lasso, and the one trade-off behind every tuning decision', 'Bike sharing · diabetes'],
   ['05', 0, 60, 'Logistic regression and classification metrics', 'Probabilities, thresholds, the confusion matrix, ROC and precision–recall', 'Breast-cancer diagnostics'],
@@ -194,17 +197,20 @@ C.UNITS = [
   ['09', 1, 50, 'Support vector machines', 'Margins, support vectors and kernels', 'Breast-cancer diagnostics'],
   ['10', 1, 50, 'Decision trees', 'Recursive splits, impurity and pruning', 'Palmer penguins · telco churn'],
   ['11', 1, 50, 'Random forests', 'Many decorrelated trees, out-of-bag error and honest importances', 'Palmer penguins · ESOL solubility'],
-  ['12', 1, 55, 'Gradient boosting', 'Trees that correct each other, one small step at a time', 'Bike sharing · California housing'],
-  ['13', 2, 50, 'Hyperparameter tuning strategies', 'Grid, random, Bayesian and early-stopping searches on a real response surface', 'California housing'],
-  ['14', 2, 55, 'Imbalance, thresholds and calibration', 'Rare positives, error costs, and probabilities you can trust', 'Bank marketing'],
+  ['12', 1, 60, 'Gradient boosting', 'Trees that correct each other, one small step at a time, and stacking different models', 'Bike sharing · California housing'],
+  ['13', 2, 55, 'Hyperparameter tuning strategies', 'Grid, random, Bayesian and early-stopping searches, and testing whether the winner is really better', 'California housing'],
+  ['14', 2, 60, 'Imbalance, thresholds and calibration', 'Rare positives, error costs, probabilities you can trust, and prediction sets with a guarantee', 'Bank marketing'],
   ['15', 2, 50, 'Interpreting models', 'Permutation importance, partial dependence and SHAP', 'California housing · telco churn'],
-  ['16', 3, 55, 'Clustering', 'k-means, hierarchies, DBSCAN, mixtures, and judging clusters without labels', 'Palmer penguins · California housing'],
+  ['16', 3, 65, 'Clustering and anomaly detection', 'k-means, hierarchies, DBSCAN, mixtures, judging clusters without labels, and finding the points that fit no group', 'Palmer penguins · California housing · breast cancer'],
   ['17', 3, 50, 'Dimensionality reduction', 'PCA, t-SNE and UMAP: what each preserves and what it distorts', 'Handwritten digits · breast cancer'],
   ['18', 3, 55, 'Time-series forecasting', 'Splits that respect time, baselines, lag features and backtesting', 'Bike sharing · airline passengers'],
   ['19', 4, 60, 'Neural networks: training and tuning', 'Backpropagation, optimisers, learning rates and regularisation', 'Handwritten digits · bike sharing'],
-  ['20', 4, 60, 'Fine-tuning and judging generated output', 'Transfer learning, freezing, LoRA, and metrics when there is no single right answer', 'SMS spam · rated sentence pairs']
+  ['20', 4, 60, 'Fine-tuning and judging generated output', 'Transfer learning, freezing, LoRA, and metrics when there is no single right answer', 'SMS spam · rated sentence pairs'],
+  ['21', 5, 60, 'Models in production', 'Drift, monitoring, delayed outcomes and retraining', 'Bank marketing, in date order'],
+  ['22', 5, 50, 'Fairness', 'Errors per group, criteria that conflict, and what each fix costs', 'Loan applications (simulated)'],
+  ['23', 5, 45, 'Capstone: a churn campaign from question to monitoring plan', 'One case through every step of the course', 'Telco churn']
 ].map(([id, part, min, t, s, data]) => ({ id, part, min, t, s, data }));
-C.READY = 20;   // units written so far; raised as the course is completed
+C.READY = 23;   // units written so far; raised as the course is completed
 C.unit = (id, def) => { C.defs[id] = def; };
 C.done = () => store.get('done', []);
 C.setDone = (id, v) => { const d = new Set(C.done()); v ? d.add(id) : d.delete(id); store.set('done', [...d]); bar(); };
@@ -244,7 +250,7 @@ let current = null;
 function bar() {
   const u = current && C.UNITS.find(x => x.id === current), i = u ? C.UNITS.indexOf(u) : -1, d = C.done().length, n = C.UNITS.length;
   const nv = (j, sym, lab) => $('a', { class: 'nv', href: j >= 0 && j < n ? '#unit-' + C.UNITS[j].id : '#top', 'aria-label': lab, 'aria-disabled': String(!(j >= 0 && j < n)), text: sym });
-  barEl.replaceChildren($('div', { class: 'wrap' }, $('a', { class: 'brand', href: '#top', text: 'Machine Learning Course' }), u ? $('span', { class: 'here', text: `Part ${'I II III IV V'.split(' ')[u.part]} · Unit ${+u.id} of ${n}` }) : null, $('span', { class: 'sp' }),
+  barEl.replaceChildren($('div', { class: 'wrap' }, $('a', { class: 'brand', href: '#top', text: 'Machine Learning Course' }), u ? $('span', { class: 'here', text: `Part ${'I II III IV V VI'.split(' ')[u.part]} · Unit ${+u.id} of ${n}` }) : null, $('span', { class: 'sp' }),
     $('a', { class: 'lk', href: '#notation', text: 'Formulas', 'aria-current': current === 'notation' ? 'page' : null }), $('a', { class: 'lk', href: '#glossary', text: 'Glossary', 'aria-current': current === 'glossary' ? 'page' : null }),
     $('span', { class: 'prog' }, $('span', { class: 'pb' }, $('i', { style: `width:${d / n * 100}%` })), `${d}/${n} done`), u ? nv(i - 1, '←', 'Previous unit') : null, u ? nv(i + 1, '→', 'Next unit') : null, u ? $('a', { class: 'nv', href: '#index', 'aria-label': 'All units', text: '☰' }) : null));
 }
@@ -260,7 +266,7 @@ async function showUnit(id, keep) {
   const def = C.defs[id] || {}, body = $('div', { class: 'wrap ub', html });
   C.explain(body, +id + '.', id);        // formula cards, inline maths, glossary pop-ups (explain.js)
   const lede = body.querySelector(':scope > .lede'), goals = body.querySelector(':scope > .goals');
-  const head = $('header', { class: 'uh' }, $('div', { class: 'wrap g' }, $('div', null, $('div', { class: 'eyebrow' }, $('span', { class: 'no', text: 'UNIT ' + id }), `Part ${'I II III IV V'.split(' ')[u.part]} · ${C.PARTS[u.part]}`), $('h1', { text: u.t }), lede, $('div', { class: 'meta' }, $('span', { text: `about ${u.min} min` }), ...u.data.split(' · ').map(d => $('span', { text: 'data: ' + d })))), $('div', null, $('p', { class: 'gt', text: 'After this unit you can' }), goals)));
+  const head = $('header', { class: 'uh' }, $('div', { class: 'wrap g' }, $('div', null, $('div', { class: 'eyebrow' }, $('span', { class: 'no', text: 'UNIT ' + id }), `Part ${'I II III IV V VI'.split(' ')[u.part]} · ${C.PARTS[u.part]}`), $('h1', { text: u.t }), lede, $('div', { class: 'meta' }, $('span', { text: `about ${u.min} min` }), ...u.data.split(' · ').map(d => $('span', { text: 'data: ' + d })))), $('div', null, $('p', { class: 'gt', text: 'After this unit you can' }), goals)));
   unitEl.replaceChildren(head, body);
   let labNo = 0;
   for (const el of body.querySelectorAll('.lab[data-lab]')) {

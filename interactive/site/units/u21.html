@@ -1,0 +1,194 @@
+<p class="lede">A model is tested once and then used for months or years. Meanwhile the world it describes keeps moving. This unit follows a real model through a real change, from the end of 2008 to the end of 2010, and shows how to notice that a model has aged, how to measure it, and what to do about it.</p>
+<ul class="goals">
+ <li>Name the four ways in which data can change after deployment, and what each one breaks</li>
+ <li>Measure a change in the inputs with the population stability index and the KS test, and tell drift from noise</li>
+ <li>Choose how often to retrain and on which data, when outcomes arrive late</li>
+ <li>Write a model card and a monitoring plan that travel with the model</li>
+</ul>
+
+<section class="start">
+ <h3>The idea in everyday terms</h3>
+ <p>A road map is right on the day it is printed. A year later a bypass has opened, a bridge is closed, and a village has new one-way streets. The map looks exactly as trustworthy as before. Nothing on the paper tells you that it has aged. You only notice when you are standing in front of a closed bridge.</p>
+ <p>A trained model ages in the same silent way. It keeps producing numbers with the same confidence, whether or not the world still matches the data it learned from. So a model in use needs three things that a printed map never gets. Someone compares the roads with the map at regular intervals. There is a rule for when the map counts as outdated. And there is a routine for drawing a new one.</p>
+ <p>The data are the telephone calls of the Portuguese bank from units 2 and 14, now taken in date order. The bank called customers from May 2008 to November 2010 to sell a term deposit, right through the financial crisis. A model built at the end of 2008 expected about 7 in 100 customers to say yes. By 2010, about half of them did.</p>
+ <div class="kw" data-terms="drift|concept drift|population stability index|Kolmogorov–Smirnov test|delayed labels|retraining|model card|calibration"></div>
+</section>
+
+<h3>What can change after deployment</h3>
+<p class="plain">Four different things can move. The customers can change: other ages, other jobs, other histories. How common a yes is can change. The link between a customer's profile and the answer can change. And the data can change on its way into the model, because a form or a database was altered. Each of these needs a different check, and only some of them can be seen before the outcomes are known.</p>
+<p>The model learned a relationship from a fixed set of rows, the <b>reference data</b>. In use it meets new rows. The general word for any change between the two is <b>drift</b>. It helps to separate four kinds, because they are detected differently and repaired differently.</p>
+<table class="t">
+ <tr><th>What changes</th><th>Technical name</th><th>Example in the bank data</th><th>Visible without outcomes?</th><th>Typical repair</th></tr>
+ <tr><td>The mix of inputs</td><td>Covariate shift</td><td>Later calls go to older customers with higher balances and more earlier contacts</td><td>Yes: compare input distributions</td><td>Often none needed, if the relationship holds; retrain if the model now works in regions it rarely saw</td></tr>
+ <tr><td>How common the positive class is</td><td>Prior shift, label shift</td><td>The share of yes rises from 5% to about 50%</td><td>Partly: through the scores</td><td>Correct the probabilities for the new base rate (unit 14), or retrain</td></tr>
+ <tr><td>The relationship between inputs and outcome</td><td>Concept drift</td><td>The same customer profile answers differently in a crisis</td><td>No: needs outcomes</td><td>Retrain on recent data</td></tr>
+ <tr><td>The data pipeline</td><td>Upstream change, training–serving skew</td><td>Until June 2008 the type of telephone was not recorded; from July it was</td><td>Yes: schema and range checks</td><td>Fix the pipeline, not the model</td></tr>
+</table>
+<p>In practice the four come mixed. The bank data contain all of them, which makes them a good teacher and a hard case.</p>
+
+<h3>Thirty months of calls</h3>
+<p class="plain">The model was built at the end of 2008 and checked the usual way, on a random part of the 2008 calls that it had not seen. By that check its probabilities were exactly right. Then it was used for two years. The picture shows what happened to the calls in that time.</p>
+<figure data-fig="months"><figcaption><b>Calls per month and the share of customers who said yes, May 2008 to November 2010.</b> The model was trained on the calls up to December 2008 (grey area). There were no calls in September 2008. Data: bank marketing (Moro, Cortez and Rita, 2014).</figcaption></figure>
+<p>Three changes stand out. The bank made 7,957 calls in May 2008 and, from the summer of 2009, only about 200 to 800 a month. The share of yes rose from 3% in May 2008 to around 50% in 2010. Small months jump around: in October 2008 only 80 calls were made, and 61% of them ended in a yes. And the people called were different: more of them had been contacted in an earlier campaign, and many more of those earlier contacts had ended in a sale. The data do not say why. A plausible reading is that the bank called fewer, more carefully chosen customers as the crisis went on.</p>
+<p>The model, a gradient-boosting classifier (unit 12), was trained on the 27,729 calls of May to December 2008, of which 5.1% ended in a yes. Before deployment it was validated on a random quarter of these calls. There it predicted a share of 0.050 and the actual share was 0.050: perfectly calibrated (unit 14). Its ROC AUC (unit 5) was 0.597, a weak but useful ranking. After deployment, the same model saw these numbers:</p>
+<table class="t">
+ <tr><th>Month</th><th>Calls</th><th>Predicted share of yes</th><th>Actual share</th><th>ROC AUC</th></tr>
+ <tr><td>January 2009</td><td>1,176</td><td>0.066</td><td>0.032</td><td>0.642</td></tr>
+ <tr><td>May 2009</td><td>5,575</td><td>0.063</td><td>0.096</td><td>0.571</td></tr>
+ <tr><td>November 2009</td><td>297</td><td>0.082</td><td>0.495</td><td>0.576</td></tr>
+ <tr><td>May 2010</td><td>234</td><td>0.082</td><td>0.573</td><td>0.666</td></tr>
+</table>
+<p>The ranking held up about as well as it ever had. The probabilities did not. In May 2010 the model expected about 8 yes per 100 calls and got 57. Anyone who used its numbers to plan staff, stock or revenue was wrong by a factor of seven. The validation was not at fault. It answered the question it was asked, about data like 2008. Nobody asked it about 2010.</p>
+<div class="note"><b>A random split cannot see the future.</b> Validation on a random part of past data measures how well the model fits the past. Unit 6 showed that a split by time is the honest test for data that change. Monitoring is the continuation of that test after deployment, one month at a time.</div>
+
+<h3>Measuring a change in the inputs</h3>
+<p class="plain">The inputs of a model can be checked every day, long before anyone knows the outcomes. Take one feature, say the customer's age. Sort the training customers into ten age groups of equal size. Then see what share of this month's customers falls into each group. If the shares still look like the training shares, the customers have not changed in that respect. A single number summarises how far the two sets of shares are apart.</p>
+<p>The most common such number in industry is the <b>population stability index</b> (PSI), which comes from credit scoring. It works for numbers, which are first cut into bins, and for categories, which are bins already.</p>
+
+<div class="fx">
+ <h4>The population stability index</h4>
+ <div class="eq">\T{psi}{\mathrm{PSI}} = \T{sum}{\sum_{b=1}^{B}} \T{diff}{(\T{a}{a_b} - \T{e}{e_b})} \cdot\nobreak \T{log}{\ln \frac{\T{a}{a_b}}{\T{e}{e_b}}}</div>
+ <p class="say"><b>Read it as:</b> “for every bin, take the difference of the two shares and multiply it by the logarithm of their ratio; add up over all bins”.</p>
+ <dl>
+  <dt data-t="e">e_b</dt><dd><b>The expected share:</b> the share of the reference data, here the training calls, that falls into bin \(b\).</dd>
+  <dt data-t="a">a_b</dt><dd><b>The actual share:</b> the share of the new data, here one month of calls, that falls into the same bin.</dd>
+  <dt data-t="diff">(a_b - e_b)</dt><dd><b>How much the bin has gained or lost.</b> Positive when the bin is fuller than before.</dd>
+  <dt data-t="log">\ln \frac{a_b}{e_b}</dt><dd><b>The natural logarithm of the ratio</b> (the notation page explains logarithms). It has the same sign as the difference, so every product is positive or zero. A bin that doubles contributes as much weight as a bin that halves.</dd>
+  <dt data-t="sum">\sum_{b=1}^{B}</dt><dd><b>Add up over all \(B\) bins.</b> For a number, \(B\) is usually 10, the deciles of the reference. For a category, each value is a bin.</dd>
+  <dt data-t="psi">\mathrm{PSI}</dt><dd><b>The index.</b> 0 when the shares are identical; it grows without limit as they part. A common rule from credit scoring: below 0.1 stable, 0.1 to 0.25 worth a look, above 0.25 a real change. An empty bin would make the logarithm infinite, so shares are raised to a small floor such as 0.0001 first.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers,</b> from the data. Of the training calls, 44.2% went to customers without a housing loan and 55.8% to customers with one. In November 2009 the shares were 79.8% and 20.2%. The first bin gives \((0.798 - 0.442) \cdot \ln(0.798 / 0.442) = 0.356 \cdot 0.591 = 0.210\). The second gives \((0.202 - 0.558) \cdot \ln(0.202 / 0.558) = (-0.356) \cdot (-1.016) = 0.362\). PSI \(= 0.210 + 0.362 = 0.57\): a large change.</p></div>
+</div>
+
+<p>The PSI does not care which way a feature moved, only how much. A second classic measure looks at whole distributions of a number without any bins. It asks: at which value do the two groups differ most in the share of rows below that value?</p>
+
+<div class="fx">
+ <h4>The Kolmogorov–Smirnov statistic</h4>
+ <div class="eq">\T{D}{D} = \T{max}{\max_{x}} \bigl|\, \T{F}{F_{\text{ref}}(x)} -\nobreak \T{G}{F_{\text{now}}(x)} \,\bigr|</div>
+ <p class="say"><b>Read it as:</b> “D is the largest gap, over all values x, between the share of reference rows at or below x and the share of new rows at or below x”.</p>
+ <dl>
+  <dt data-t="F">F_{\text{ref}}(x)</dt><dd><b>The cumulative share in the reference:</b> the share of training rows whose value is \(x\) or less. It climbs from 0 to 1 as \(x\) grows.</dd>
+  <dt data-t="G">F_{\text{now}}(x)</dt><dd><b>The same for the new rows.</b></dd>
+  <dt data-t="max">\max_{x}</dt><dd><b>The largest value over all possible \(x\).</b> The vertical bars take the size of the gap and ignore its sign.</dd>
+  <dt data-t="D">D</dt><dd><b>The KS statistic,</b> between 0 (same distribution) and 1 (no overlap at all). The Kolmogorov–Smirnov test turns it into a p-value. With thousands of rows almost every tiny gap becomes “significant”, so for monitoring \(D\) itself is the more useful number.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers,</b> from the data: how often a customer was called in the campaign. Called at most once: 32.6% of the training calls, 57.7% in May 2010. At most twice: 60.9% and 77.8%. At most three times: 73.7% and 91.5%. At most five times: 87.2% and 98.7%. The gaps are 0.251, 0.169, 0.178 and 0.115, so \(D = 0.251\).</p></div>
+</div>
+
+<p>Both measures share a trap. A month with few calls looks different from the reference by chance alone. In 2010 the bank made only about 200 calls a month, and a sample that small never reproduces ten decile shares exactly. Before calling a value drift, compare it with what noise alone would produce.</p>
+
+<div class="fx">
+ <h4>How large the PSI gets from chance alone</h4>
+ <div class="eq">\T{exp}{\mathrm{E}[\mathrm{PSI}]} \approx\nobreak \T{B}{(B - 1)} \cdot\nobreak \Bigl( \T{n}{\frac{1}{n}} + \T{m}{\frac{1}{m}} \Bigr)</div>
+ <p class="say"><b>Read it as:</b> “when nothing has changed, the PSI is still about the number of bins minus one, times the sum of one over each sample size”.</p>
+ <dl>
+  <dt data-t="exp">\mathrm{E}[\mathrm{PSI}]</dt><dd><b>The expected value of the PSI</b> when both samples come from the same distribution: its noise level.</dd>
+  <dt data-t="B">(B - 1)</dt><dd><b>The number of bins minus one.</b> Every bin can wobble, but the shares must add up to 1, which removes one degree of freedom.</dd>
+  <dt data-t="n">\frac{1}{n}</dt><dd><b>The contribution of the reference,</b> with \(n\) rows. With 27,729 training calls it is tiny.</dd>
+  <dt data-t="m">\frac{1}{m}</dt><dd><b>The contribution of the new sample,</b> with \(m\) rows. This term dominates when a month is small.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Ten bins, \(n = 27{,}729\). January 2009 had 1,176 calls: \(9 \cdot (1/27{,}729 + 1/1{,}176) = 0.008\). May 2010 had 234: \(9 \cdot (1/27{,}729 + 1/234) = 0.039\). November 2010 had 75: \(9 \cdot (1/27{,}729 + 1/75) = 0.12\), above the “worth a look” line of 0.1 with no change at all. The approximation comes from the chi-square statistic and holds when the shares change little.</p></div>
+</div>
+
+<section class="lab" data-lab="drift" data-wide>
+ <h4>A drift monitor for thirteen inputs and the score</h4>
+ <p class="sub">Each bar is the PSI of one input in the chosen month against the 2008 training calls. Grey ticks mark the noise level for that month's number of calls. Below: the shares per bin of the chosen input, before and now, and its PSI month by month. Data: bank marketing, 45,211 calls (Moro, Cortez and Rita, 2014).</p>
+ <p class="try"><b>Try</b> January 2009 first: the type of telephone has the largest PSI by far. In the training data 46% of the calls had an unknown type, because it was not recorded until July 2008. That is a change in the data pipeline, and the model learned from both regimes. Then move to 2010 and choose the outcome of the previous campaign: “success” grows from 0.2% of the training calls to a third of all calls.</p>
+</section>
+
+<p>Three lessons from the monitor. First, almost every input drifted, and some drifted a lot, yet the ranking quality of the model barely changed. Drift in an input matters only to the extent that the model relies on that input. Weighting each PSI by the feature's importance (unit 15) or watching the PSI of the model's own score focuses attention. Second, a large PSI can come from a single category that appears or disappears, as with the telephone type. Third, the chosen bins shape the number: deciles of the reference spread the information evenly, while a feature with many identical values, such as the days since an earlier contact, needs bins that mean something.</p>
+<p>Monitoring platforms compute these measures for you. Azure Machine Learning, for example, offers the PSI, the Jensen–Shannon distance, the normalised Wasserstein distance and the two-sample KS test for numbers, and the PSI, Jensen–Shannon and a chi-square test for categories. Open-source libraries such as Evidently and NannyML do the same in Python. The choice of reference, bins and thresholds remains yours.</p>
+
+<h3>When the outcome arrives late</h3>
+<p class="plain">Whether a customer bought the deposit is known a few days after the call. Whether a patient stays on a therapy is known months later. Until then the only evidence is what the model itself says. If its probabilities are calibrated, their sum is a forecast of how many positives to expect. That forecast is useful, and it can be badly wrong, because it trusts the same model that may have aged.</p>
+<p>Outcomes that become known only after a delay are called <b>delayed labels</b>. During the delay, performance cannot be measured, only estimated.</p>
+
+<div class="fx">
+ <h4>The expected number of positives, before any outcome is known</h4>
+ <div class="eq">\T{N}{\hat N_{+}} = \T{sum}{\sum_{i=1}^{m}} \T{p}{\hat p_i}</div>
+ <p class="say"><b>Read it as:</b> “the expected number of yes this month is the sum of the predicted probabilities of all customers called this month”.</p>
+ <dl>
+  <dt data-t="p">\hat p_i</dt><dd><b>The predicted probability of a yes for customer \(i\).</b></dd>
+  <dt data-t="sum">\sum_{i=1}^{m}</dt><dd><b>Add up over the \(m\) customers</b> called this month.</dd>
+  <dt data-t="N">\hat N_{+}</dt><dd><b>The expected number of positives.</b> It is right on average only if the probabilities are calibrated for this month. Comparing it later with the actual count is the first check to run when the outcomes arrive.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers,</b> from the data. January 2009: 1,176 calls with an average predicted probability of 0.066 give \(\hat N_{+} = 1{,}176 \cdot 0.066 = 78\); there were 38. May 2010: \(234 \cdot 0.082 = 19\); there were 134. The estimate saw nothing coming, because the change was in the relationship and in the base rate, and the model cannot see either from the inputs alone.</p></div>
+</div>
+
+<p>This is the general limit of monitoring without outcomes. Input drift and score drift are visible at once. A change in the base rate shows only indirectly. Concept drift is invisible until outcomes arrive. Where outcomes take long, a monitoring plan therefore needs both: fast checks on the inputs and the scores, and a slower check of predicted against actual as soon as each month's outcomes are complete.</p>
+
+<h3>Retraining: how often and on which data</h3>
+<p class="plain">The remedy for an aged model is a new one, trained on newer data. Two choices decide how well that works: how much history to use, and how quickly the newest outcomes can be used. A short history is up to date but small. A long one is large but partly out of date. And every month of waiting for outcomes means training on data that is a month older.</p>
+<p><b>Retraining</b> means fitting the same kind of model again on newer data, with the same pipeline and the same checks. The lab replays the two years after deployment. Each month the call centre calls the 20% of the month's list with the highest scores. Every policy may use only outcomes that would have been known at the start of that month.</p>
+
+<section class="lab" data-lab="retrain">
+ <h4>Retraining policies, replayed on two years of calls</h4>
+ <p class="sub">For each month from January 2009 to November 2010: the share of yes that the model predicted (line) against the share that happened (dots). Below: the number of subscribers found when the top 20% of each month's list are called. All models are gradient boosting with the same settings; only the training data differ. Data: bank marketing.</p>
+ <p class="try"><b>Try</b> “Never” and then “Last 6”: the predicted line follows the dots within a few months, and the top 20% of the lists contain about 200 more subscribers over the two years. Then raise the delay to 3 months and watch both numbers slide back. Compare 3, 6 and 12 months: the shortest window has the best probabilities and finds fewer subscribers.</p>
+</section>
+
+<p>Over the 23 months, calling a random 20% of each list would have reached about 778 subscribers. The model that was never retrained found 961. Retraining every month on the last 6 months of known outcomes found 1,168, and its average gap between predicted and actual share fell from 0.159 to 0.052. With outcomes 2 months late the same policy found 1,064. The window length shows the bias–variance trade-off of unit 4 in a new form: 3 months gave the best probabilities (gap 0.045) and the fewest subscribers of the monthly policies (1,132), because a few hundred calls are too few to learn a good ranking.</p>
+<p>A new model is not automatically better. Retraining runs through the same gate as the first model: a test on the most recent data that it has not seen, with an interval for the difference (unit 6). Two common patterns make this safe. In a <b>champion–challenger</b> setup, the retrained model must beat the current one on fresh data before it replaces it. In <b>shadow mode</b>, the new model scores the live data next to the old one for a while, and only the old one's decisions are used. Where only the base rate has moved, a cheaper repair exists: recompute the probabilities for the new base rate with the formula from unit 14, and keep the model.</p>
+
+<h3>Training–serving skew and data checks</h3>
+<p class="plain">Many failures in production are not drift at all. A column arrives in different units, a category is spelled differently, a missing value is filled with zero by one system and left empty by another. The model then receives different data from the data it was trained on, although the world has not changed. Simple checks on every batch catch most of these problems before they reach the model.</p>
+<p>When the preparation of the data differs between training and use, the result is called <b>training–serving skew</b>. Three habits prevent most of it:</p>
+<ul>
+ <li><b>One pipeline object.</b> The fitted preparation steps and the model are saved and loaded together, as in unit 2. No step is re-implemented in another language or another system.</li>
+ <li><b>A schema check on every batch.</b> Column names and types, the allowed categories, the plausible range of each number, the share of missing values. A batch that fails is stopped and reported. The telephone type that was “unknown” for every call until June 2008 is the kind of change a schema check reports on the first day.</li>
+ <li><b>Logging.</b> Store the inputs, the score, the model version and the time of every prediction. Without these logs neither drift nor performance can be measured later, and no single decision can be explained.</li>
+</ul>
+
+<h3>The model card</h3>
+<p class="plain">A model file contains numbers, not intentions. Six months later nobody remembers what the model was meant for, which data it saw or which checks it passed. A short document that is stored with the model answers these questions. It is called a model card, like the label on a medicine pack.</p>
+<p>The <b>model card</b> was proposed by Mitchell and colleagues in 2019. A practical version has these parts:</p>
+<table class="t">
+ <tr><th>Part</th><th>What it says</th><th>For the bank model</th></tr>
+ <tr><td>Intended use</td><td>The decision the model supports, and what it must not be used for</td><td>Rank a month's calling list; not for credit decisions</td></tr>
+ <tr><td>Training data</td><td>Source, period, size, base rate, known gaps</td><td>27,729 calls, May to December 2008, 5.1% yes; telephone type missing until June 2008</td></tr>
+ <tr><td>Inputs and exclusions</td><td>Which features, and which were left out on purpose</td><td>Call duration excluded: known only after the call</td></tr>
+ <tr><td>Evaluation</td><td>Metrics with their uncertainty, on which data, by subgroup where relevant (unit 22)</td><td>ROC AUC 0.597 on a random quarter of 2008</td></tr>
+ <tr><td>Limits</td><td>Where the model is known to be weak</td><td>Less than a year of history: no seasonal effects</td></tr>
+ <tr><td>Monitoring and owner</td><td>What is checked, how often, the thresholds, and who acts</td><td>PSI per input monthly; predicted against actual share when outcomes arrive; retrain monthly</td></tr>
+</table>
+
+<h3>Tune it</h3>
+<table class="t">
+ <tr><th>Setting</th><th>What it does</th><th>Guidance</th></tr>
+ <tr><td>Reference data</td><td>The distribution that “normal” is measured against.</td><td>The training data for input drift. For a seasonal business, the same month a year earlier avoids false alarms.</td></tr>
+ <tr><td>Bins of the PSI</td><td>Decide what counts as a change.</td><td>Deciles of the reference for numbers; categories as they are; meaningful bins for features with many tied values. Keep the bins fixed over time.</td></tr>
+ <tr><td>Alert thresholds</td><td>Trade missed changes against false alarms.</td><td>0.1 and 0.25 as a start; never below the noise level \((B-1)(1/n + 1/m)\) of the month. Alert on the score first, on single inputs second.</td></tr>
+ <tr><td>Monitoring period</td><td>Sets how many rows each check sees.</td><td>Long enough that the noise level stays well below the threshold; with 200 rows a month, use quarters for the PSI.</td></tr>
+ <tr><td>Retraining window</td><td>Balances recency against sample size.</td><td>Replay several windows on past data, as in the lab, before choosing one.</td></tr>
+ <tr><td>Retraining trigger</td><td>A fixed calendar, or an alert.</td><td>A calendar is simpler to audit; an alert saves compute. Either way, a new model must pass the champion–challenger test.</td></tr>
+</table>
+
+<div data-code="setup"></div>
+<div data-code="psi"></div>
+<div data-code="decay"></div>
+<div data-code="retrain"></div>
+<div data-code="card"></div>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>Patient and market models.</b> A model of patient numbers per region, fitted on market data, meets new products, new reimbursement rules and new coding of diagnoses. Monitor the inputs monthly, compare predicted with reported numbers each quarter, and keep the reference period in the model card.</li>
+  <li><b>Sales forecasts after a launch.</b> A competitor's launch is concept drift in its purest form: same inputs, different outcome. Plan a retraining with a short window right after known market events, and treat the forecasts of the weeks before as unreliable.</li>
+  <li><b>Data products in a data lake.</b> Schema and range checks on every load of a table that feeds a model catch changed column meanings before a dashboard or a model uses them.</li>
+  <li><b>Cloud monitoring.</b> Managed monitors such as those of Azure Machine Learning compute PSI and KS on logged production data. Configure the reference, the bins and the thresholds deliberately; the defaults do not know your sample sizes.</li>
+  <li><b>Language-model applications.</b> The same logic applies to prompts and documents: log the inputs, watch their mix, and keep a fixed evaluation set (unit 20) that is rerun after every change of model or prompt.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://proceedings.neurips.cc/paper/2015/hash/86df7dcfd896fcaf2674f757a2463eba-Abstract.html">Sculley and others (2015), <i>Hidden technical debt in machine learning systems</i></a>: why running a model costs more than building it.</li>
+ <li><a href="https://doi.org/10.1145/2523813">Gama and others (2014), <i>A survey on concept drift adaptation</i></a>, ACM Computing Surveys.</li>
+ <li><a href="https://arxiv.org/abs/1810.11953">Rabanser, Günnemann and Lipton (2019), <i>Failing loudly: an empirical study of methods for detecting dataset shift</i></a>.</li>
+ <li><a href="https://arxiv.org/abs/1802.03916">Lipton, Wang and Smola (2018), <i>Detecting and correcting for label shift with black box predictors</i></a>.</li>
+ <li><a href="https://arxiv.org/abs/1810.03993">Mitchell and others (2019), <i>Model cards for model reporting</i></a>.</li>
+ <li><a href="https://learn.microsoft.com/azure/machine-learning/concept-model-monitoring">Azure Machine Learning: model monitoring</a>: signals, metrics and thresholds in a managed service.</li>
+ <li><a href="https://doi.org/10.1016/j.dss.2014.03.001">Moro, Cortez and Rita (2014), <i>A data-driven approach to predict the success of bank telemarketing</i></a>, Decision Support Systems: the source of the data.</li>
+</ul>

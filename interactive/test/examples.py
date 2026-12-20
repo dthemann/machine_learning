@@ -203,6 +203,79 @@ from scipy.stats import spearmanr
 close(spearmanr([1, 2, 3, 4, 5], [2, 1, 3, 5, 4])[0], 0.8)
 for nn, shown in ((30, 14), (100, 8), (300, 4.5), (1000, 2.5)): close(100 * 1.96 * math.sqrt(0.8 * 0.2 / nn), shown, 0 if shown >= 8 else 1)
 
+# ---------- unit 16 (anomaly detection) ----------
+import json, pathlib
+H255 = sum(1 / i for i in range(1, 256)); close(H255, 6.12); close(math.log(255) + 0.5772, 6.12)
+c256 = 2 * H255 - 2 * 255 / 256; close(c256, 10.25); close(2 * 6.12 - 2 * 255 / 256, 10.25)
+close(2 ** (-4 / 10.25), 0.76); close(2 ** (-10.25 / 10.25), 0.50); close(2 ** (-14 / 10.25), 0.39)
+_a = json.load(open(pathlib.Path(__file__).resolve().parents[1] / "site/data/u16a.json"))["all30"]["iforest"]
+close(_a["top10"], 4.2, 1); close(_a["top10"] / 10, 0.42); close(10 * 10 / 367, 0.27); close(10 / 367, 0.027, 3); assert 357 + 10 == 367
+
+# ---------- units 2, 12, 13 (sections of December 2026) ----------
+_x2 = json.load(open(pathlib.Path(__file__).resolve().parents[1] / "site/data/u02x.json"))
+assert [round(r["rmse"], 1) for r in _x2["engineer"]] == [68.9, 47.7, 66.6, 46.1, 65.9, 45.8]
+close(math.sqrt(2 * math.log(1000) / 200), 0.26); close(math.log(1000), 6.91); close(_x2["noise"]["200x1000"]["sim"], 0.24); close(_x2["noise"]["200x10000"]["sim"], 0.28)
+_x12 = json.load(open(pathlib.Path(__file__).resolve().parents[1] / "site/data/u12x.json")); _w = _x12["weights"]
+assert [round(_w[k], 2) for k in ("boosting", "forest", "ridge", "knn")] == [0.69, 0.41, -0.06, -0.03] and round(_x12["intercept"], 2) == -2.07
+close(-2.07 + 0.69 * 260 + 0.41 * 250 - 0.06 * 210 - 0.03 * 230, 260.3, 1)
+assert [round(v, 1) for v in (_x12["avg4"], _x12["single"]["boosting"], _x12["avg2"], _x12["stack"])] == [51.5, 47.1, 46.3, 46.0]
+close(100 * (1 - _x12["stack"] / _x12["single"]["boosting"]), 2.4, 1); close(_x12["rescorr"]["forest"]["boosting"], 0.90)
+_r13 = json.load(open(pathlib.Path(__file__).resolve().parents[1] / "site/data/u13x.json"))["rows"][-1]
+assert _r13["J"] == 50 and round(_r13["mean"], 3) == -0.078 and round(_r13["sd"], 3) == 0.192 and round(_r13["p_naive"], 3) == 0.006 and round(_r13["p_corr"], 2) == 0.44
+close(-0.078 / (0.192 / math.sqrt(50)), -2.9, 1); close(-0.078 / math.sqrt((1 / 50 + 0.25) * 0.192 ** 2), -0.78); close(0.2 / 0.8, 0.25)
+
+# ---------- unit 14 (conformal prediction) ----------
+_s = [0.02, 0.05, 0.08, 0.10, 0.15, 0.22, 0.30, 0.41, 0.77]; _k = math.ceil(10 * 0.8); assert _k == 8 and sorted(_s)[_k - 1] == 0.41
+assert 1 - 0.65 <= 0.41 < 0.65 and abs((1 - 0.60) - 0.40) < 1e-12 and 0.40 <= 0.41 < 0.60
+_x14 = json.load(open(pathlib.Path(__file__).resolve().parents[1] / "site/data/u14x.json"))
+_c0, _c1 = np.array(_x14["cal"]["0"]) / 1e6, np.array(_x14["cal"]["1"]) / 1e6; _all = np.sort(np.r_[_c0, _c1]); _pt = np.array(_x14["test_p"]) / 1e6; _yt = np.array(list(_x14["test_y"]), int)
+_thr = lambda s, a: np.sort(s)[min(math.ceil((len(s) + 1) * (1 - a)), len(s)) - 1]
+_q = _thr(_all, 0.1); _no, _yes = _pt <= _q, 1 - _pt <= _q; _hit = np.where(_yt == 1, _yes, _no)
+assert len(_all) == 8477 and len(_yt) == 11303 and round(_hit.mean(), 3) == 0.898 and round(_hit[_yt == 1].mean(), 3) == 0.246 and round((_no & ~_yes).mean(), 3) == 0.954
+_q0, _q1 = _thr(_c0, 0.1), _thr(_c1, 0.1); _no, _yes = _pt <= _q0, 1 - _pt <= _q1; _hit = np.where(_yt == 1, _yes, _no)
+assert round(_hit[_yt == 0].mean(), 3) == 0.899 and round(_hit[_yt == 1].mean(), 3) == 0.872 and round((_no & _yes).mean(), 3) == 0.462
+
+# ---------- unit 23: capstone ----------
+close(12 * 80, 960, 0); close(0.6 * 0.3 * 960 - 50, 122.8, 1); close(50 / (0.3 * 960), 0.17); close(50 / (0.3 * 240), 0.69)
+close(0.3 * 960 + 0.3 * 600 - 3 * 50, 318, 0); close(0.4 * 0.3 * 1200 - 50, 94, 0); close(0.4 * 0.3 * 240 - 50, -21, 0)
+_t = pd.read_csv(pathlib.Path(__file__).resolve().parents[1] / "notebooks/data/telco_churn.csv"); assert len(_t) == 7043 and round((_t.Churn == "Yes").mean(), 3) == 0.265
+_u23 = json.load(open(pathlib.Path(__file__).resolve().parents[1] / "site/data/u23.json")); _p = np.array(_u23["p"]); _y = np.array(list(_u23["y"]), int); _m = np.array(_u23["monthly"])
+_ev = _p * 0.3 * 12 * _m - 50; assert len(_p) == 1761 and (_ev > 0).sum() == 809; close((_y * (_ev > 0) * 0.3 * 12 * _m).sum() - 50 * 809, 72181, -1)
+
+# ---------- unit 21: models in production ----------
+import json
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+psi_ = lambda a, e: float(np.sum((np.array(a) - np.array(e)) * np.log(np.array(a) / np.array(e))))
+close(0.356 * math.log(0.798 / 0.442), 0.210, 3); close((-0.356) * math.log(0.202 / 0.558), 0.362, 3); close(psi_([0.798, 0.202], [0.442, 0.558]), 0.57)
+close(math.log(0.798 / 0.442), 0.591, 3); close(math.log(0.202 / 0.558), -1.016, 3)
+_u21 = json.load(open(ROOT / "site/data/u21.json")); _h = _u21["drift"]["housing"]; _j = _u21["dep"].index(18)      # November 2009
+assert [round(v, 3) for v in _h["ref"]] == [0.442, 0.558] and [round(v, 3) for v in _h["cur"][_j]] == [0.798, 0.202]
+_c = _u21["drift"]["campaign"]; _k = _u21["dep"].index(24)                                                                 # May 2010
+Fr, Fn = np.cumsum(_c["ref"]), np.cumsum(_c["cur"][_k])
+assert [round(v, 3) for v in Fr[:4]] == [0.326, 0.609, 0.737, 0.872] and [round(v, 3) for v in Fn[:4]] == [0.577, 0.778, 0.915, 0.987]
+assert [round(b_ - a_, 3) for a_, b_ in zip([0.326, 0.609, 0.737, 0.872], [0.577, 0.778, 0.915, 0.987])] == [0.251, 0.169, 0.178, 0.115]; close(_c["ks"][_k][0], 0.251, 3)      # gaps from the rounded shares shown
+for m_, shown in ((1176, 0.008), (234, 0.039), (75, 0.12)): close(9 * (1 / 27729 + 1 / m_), shown, 3 if shown < 0.1 else 2)
+_rng = np.random.default_rng(0); _sim = [psi_(np.maximum(_rng.multinomial(234, [0.1] * 10) / 234, 1e-4), np.maximum(_rng.multinomial(27729, [0.1] * 10) / 27729, 1e-4)) for _ in range(4000)]
+assert abs(np.mean(_sim) - 0.039) < 0.004, np.mean(_sim)                                                                 # the approximation holds for these sizes
+_M = {m["t"]: m for m in _u21["months"]}; _nv = _u21["policies"]["never"]["delay"][0]
+assert _M[8]["n"] == 1176 and round(_nv[0][0], 3) == 0.066 and round(1176 * _nv[0][0]) == 78 and round(1176 * _M[8]["rate"]) == 38
+assert _M[24]["n"] == 234 and round(_nv[16][0], 3) == 0.082 and round(234 * _nv[16][0]) == 19 and round(234 * _M[24]["rate"]) == 134
+
+# ---------- unit 22: fairness ----------
+_l = pd.read_csv(ROOT / "notebooks/data/loan_applications.csv"); _u22 = json.load(open(ROOT / "site/data/u22.json")); _m = _u22["models"]
+_h = _l.groupby("group").agg(n=("group", "size"), ap=("approved", "mean"), rp=("repaid", "mean"), inc=("income", "median"))
+assert _h.n.tolist() == [3927, 2073] and [round(v, 3) for v in _h.ap] == [0.847, 0.614] and [round(v, 3) for v in _h.rp] == [0.856, 0.804] and _h.inc.tolist() == [46300, 35600]
+close(0.614 / 0.847, 0.72); close(0.480 / 0.917, 0.52); close(0.691 / 0.806, 0.86)
+assert round(_m["approved-all"]["B"]["sel"], 3) == 0.480 and round(_m["approved-all"]["A"]["sel"], 3) == 0.917 and round(_m["repaid-noproxy"]["B"]["sel"], 3) == 0.691 and round(_m["repaid-noproxy"]["A"]["sel"], 3) == 0.806
+_r = _m["repaid-noproxy"]; assert [round(_r[G][k], 3) for G in "AB" for k in ("tpr", "fpr", "ppv")] == [0.861, 0.478, 0.915, 0.772, 0.358, 0.899]
+close(1 - 0.772, 0.228, 3); close(1 - 0.861, 0.139, 3)
+close(0.856 / 0.144, 5.94); close(0.085 / 0.915, 0.093, 3); close(5.94 * 0.093 * 0.861, 0.48); close(0.805 / 0.195, 4.13); close(0.101 / 0.899, 0.112, 3); close(4.13 * 0.112 * 0.772, 0.36)
+pa_, pl_ = (_l.group == "B").mean(), _l.approved.mean(); pb1, pb0 = ((_l.group == "B") & (_l.approved == 1)).mean(), ((_l.group == "B") & (_l.approved == 0)).mean()
+assert round(pa_, 4) == 0.3455 and round(pl_, 4) == 0.7665 and round(pb1, 4) == 0.2120 and round(pb0, 4) == 0.1335
+close(pa_ * pl_ / pb1, 1.25); close(pa_ * (1 - pl_) / pb0, 0.60); close(1272 * 1.25 / (1272 * 1.25 + 801 * 0.60), 0.77)
+assert ((_l.group == "B") & (_l.approved == 1)).sum() == 1272 and ((_l.group == "B") & (_l.approved == 0)).sum() == 801
+_c = _u22["calib"]; assert round(_c["A"][-1][1], 3) == 0.944 and round(_c["B"][-1][1], 3) == 0.941
+
 # ---------- page "How to read the formulas" ----------
 v = np.array([4, 7, 1, 8, 5]); assert v[:3].sum() == 12 and v.sum() == 25 and v.mean() == 5
 close(np.var([2, 4, 9]), 8.7, 1); assert 2 * 4 * 9 == 72 and 4 * 30 + 0.5 * 100 == 170 and math.hypot(3, 4) == 5
