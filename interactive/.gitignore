@@ -1,0 +1,12 @@
+# created by tools/fetch_sts.py: sentence texts of the STS Benchmark (see README.md, "Data")
+notebooks/data/sts.csv
+site/data/u20_sts.json
+
+# original downloads read by tools/prep_data.py
+raw/
+
+# working files
+__pycache__/
+.ipynb_checkpoints/
+node_modules/
+test/out/

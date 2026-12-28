@@ -1,0 +1,287 @@
+<p class="lede">Clustering sorts cases into groups of similar ones when nobody has said what the groups are. There is no right answer to check against, so each method's built-in idea of what a group is decides the result. This unit shows four such ideas on real data, how to judge a grouping when no answer key exists, and how to find the rare points that fit no group at all.</p>
+<ul class="goals">
+ <li>Follow k-means step by step and name its assumptions</li>
+ <li>Choose a method by the shape of cluster it is able to find</li>
+ <li>Judge clusters by stability and usefulness, with internal indices as a guide</li>
+ <li>Score rows for how unusual they are, and judge an anomaly detector by precision at a review budget</li>
+</ul>
+
+<section class="start">
+ <h3>The idea in everyday terms</h3>
+ <p>Give a child a box of buttons and say “sort them”. One child sorts by colour, another by size, a third by the number of holes. None of them is wrong. Which sorting is useful depends on what you want to do with the buttons. This is the situation of every method in this unit: the data carry no labels, and the computer is asked to find groups of similar cases by itself. Such groups are called clusters.</p>
+ <p>“Similar” can be understood in several ways, and each way gives a different method. One method places a few centres, like post offices, so that everybody lives as close as possible to one of them. Another builds a family tree by joining the two most similar cases, then the next two, and so on. A third looks at the data as one would look at a country from a plane at night: clusters are where the lights are dense, and the scattered lights in between belong to no town.</p>
+ <p>Those scattered lights lead to the last question of the unit. Sometimes the groups are not the point at all, and the interesting cases are the few that fit no group: a forged signature in a stack of real ones, a faulty reading among thousands of normal ones. Finding them is called anomaly detection.</p>
+ <p>The penguins make a good test, because they come with an answer the methods never see: the species. So we can check how well each method rediscovers them. A map lab uses the locations of Californian census districts, and the anomaly lab hides ten malignant tumours among benign ones.</p>
+ <div class="kw" data-terms="unsupervised learning|cluster|centroid|k-means|inertia|silhouette|dendrogram|adjusted Rand index|anomaly|isolation forest"></div>
+</section>
+
+<h3>Four definitions of a cluster</h3>
+<p class="plain">Before using a clustering method, ask what it means by a group. The four families below mean four different things, and each one finds its own kind of group even where another kind would describe the data better.</p>
+<table class="t">
+ <tr><th>Method</th><th>A cluster is</th><th>You choose</th><th>Typical failure</th></tr>
+ <tr><td>k-means</td><td>the points nearest to a common centre</td><td>the number of clusters k</td><td>Cuts elongated or unequal clusters; forces every point into a cluster.</td></tr>
+ <tr><td>Agglomerative (hierarchical)</td><td>whatever was merged below a chosen height of a tree</td><td>the linkage and the cut</td><td>Single linkage chains points together; a merge is never undone.</td></tr>
+ <tr><td>Gaussian mixture</td><td>a bell-shaped cloud; membership is a probability</td><td>the number of clouds and how freely each may be shaped</td><td>Shapes that are not bell-like; many numbers to estimate with many features.</td></tr>
+ <tr><td>DBSCAN, HDBSCAN</td><td>a region where points are crowded</td><td>a radius and a minimum count</td><td>Clusters of different density; sensitive to the radius.</td></tr>
+</table>
+<p>To grade a clustering against the species we need a score for how well two groupings of the same rows agree. The usual one is the adjusted Rand index.</p>
+
+<div class="fx">
+ <h4>The adjusted Rand index: do two groupings agree?</h4>
+ <div class="eq">\T{ari}{\mathrm{ARI}} = \frac{\T{ri}{\mathrm{RI}} - \T{exp}{\mathrm{RI}_{\text{chance}}}}{1 - \T{exp}{\mathrm{RI}_{\text{chance}}}}</div>
+ <p class="say"><b>Read it as:</b> “the share of pairs on which the two groupings agree, minus the share that chance alone would give, divided by the largest value this difference can take”.</p>
+ <dl>
+  <dt data-t="ri">\mathrm{RI}</dt><dd><b>The Rand index:</b> take every pair of rows and check whether the two groupings treat it alike. They agree on a pair if both put the two rows into the same group, or both put them into different groups. RI is the share of pairs with agreement.</dd>
+  <dt data-t="exp">\mathrm{RI}_{\text{chance}}</dt><dd><b>The agreement to be expected by chance,</b> if the groups had the same sizes and the rows were dealt out at random. Even unrelated groupings agree on many pairs.</dd>
+  <dt>1 - \mathrm{RI}_{\text{chance}}</dt><dd><b>The room above chance.</b> Dividing by it stretches the scale so that identical groupings score exactly 1.</dd>
+  <dt data-t="ari">\mathrm{ARI}</dt><dd><b>The adjusted Rand index.</b> 1: identical groupings. About 0: no more agreement than chance. The names or numbers of the groups do not matter, only who is together with whom.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Four birds. Grouping one: {1, 2} and {3, 4}. Grouping two: {1, 2, 3} and {4}. There are six pairs. Both groupings put birds 1 and 2 together, and both separate 1 from 4 and 2 from 4: agreement on three pairs. They disagree on the pairs 1–3, 2–3 and 3–4. \(\mathrm{RI} = 3/6 = 0.5\). For groups of these sizes chance also gives 0.5, so \(\mathrm{ARI} = (0.5 - 0.5)/(1 - 0.5) = 0\): the two groupings have nothing in common beyond chance.</p></div>
+</div>
+
+<p>In real applications there is usually nothing to grade against, which is the subject of the last section.</p>
+
+<h3>k-means</h3>
+<p class="plain">Decide how many groups you want, say three. Drop three markers somewhere among the points. Let every point join the marker nearest to it. Move each marker to the middle of the points that joined it. Repeat the two steps until no point changes its marker. The markers end in the centres of three compact groups.</p>
+<p>k-means looks for \(k\) centres that make the <b>inertia</b> as small as possible: the sum of squared distances from every point to its nearest centre.</p>
+
+<div class="fx">
+ <h4>Inertia: what k-means makes small</h4>
+ <div class="eq">\T{J}{J} = \T{sum}{\sum_{i=1}^{n}} \T{d}{\bigl\lVert \T{x}{x_i} - \T{mu}{\mu_{c(i)}} \bigr\rVert}^{\T{sq}{2}}</div>
+ <p class="say"><b>Read it as:</b> “for every point, take the squared distance to the centre of its own cluster, and add these up over all points”.</p>
+ <dl>
+  <dt data-t="J">J</dt><dd><b>The inertia.</b> Small when every point lies close to its centre.</dd>
+  <dt data-t="x">x_i</dt><dd><b>Point number \(i\):</b> the list of its feature values.</dd>
+  <dt data-t="mu">\mu_{c(i)}</dt><dd><b>The centre of the cluster that point \(i\) belongs to.</b> \(c(i)\) is the number of that cluster, and \(\mu_c\), with the Greek letter mu, is the centre of cluster \(c\): the average of its points, feature by feature.</dd>
+  <dt data-t="d">\lVert\;\;\rVert</dt><dd><b>The Euclidean distance</b> between the point and the centre (unit 7).</dd>
+  <dt data-t="sq">(\;)^2</dt><dd><b>Squared.</b> Far-away points count much more, which is why k-means prefers round, compact clusters of similar size.</dd>
+  <dt data-t="sum">\sum_{i=1}^{n}</dt><dd><b>Add up over all \(n\) points.</b></dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Four points on a line: 1, 2, 9 and 10. With the clusters {1, 2} and {9, 10} the centres are 1.5 and 9.5, every point is 0.5 away from its centre, and \(J = 4 \cdot 0.5^2 = 1\). With a single cluster the centre is 5.5 and \(J = 4.5^2 + 3.5^2 + 3.5^2 + 4.5^2 = 65\).</p></div>
+</div>
+
+<div class="fx">
+ <h4>The two steps that k-means repeats</h4>
+ <div class="eq">\text{assign:}\quad \T{c}{c(i)} = \T{arg}{\arg\min_{c}} \; \T{d}{\lVert x_i - \mu_c \rVert^2}</div>
+ <div class="eq">\text{update:}\quad \T{mu}{\mu_c} = \T{avg}{\frac{1}{n_c} \sum_{i:\, c(i) = c}} x_i</div>
+ <p class="say"><b>Read them as:</b> “every point joins the cluster whose centre is nearest” and “every centre moves to the average of the points that joined it”.</p>
+ <dl>
+  <dt data-t="c">c(i)</dt><dd><b>The cluster that point \(i\) is assigned to.</b></dd>
+  <dt data-t="arg">\arg\min_{c}</dt><dd><b>“The cluster c for which what follows is smallest.”</b> It returns the winning cluster; the smallest distance itself is not needed.</dd>
+  <dt data-t="d">\lVert x_i - \mu_c \rVert^2</dt><dd><b>The squared distance from point \(i\) to the centre of cluster \(c\).</b></dd>
+  <dt data-t="mu">\mu_c</dt><dd><b>The centre of cluster \(c\).</b></dd>
+  <dt data-t="avg">\frac{1}{n_c} \sum_{i:\, c(i) = c}</dt><dd><b>The average over the points of cluster \(c\).</b> The text under the sum sign reads “all i whose cluster is c”, and \(n_c\) is how many such points there are.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> The points 1, 2, 9 and 10 again, with a bad start: centres at 1 and 2. <i>Assign:</i> point 1 joins the first centre; 2, 9 and 10 join the second. <i>Update:</i> the centres move to 1 and \((2 + 9 + 10)/3 = 7\). <i>Assign:</i> point 2 is now nearer to 1 than to 7 and switches. <i>Update:</i> the centres move to 1.5 and 9.5. Nothing changes any more: finished after two rounds, with \(J = 1\).</p></div>
+</div>
+
+<p>Neither step can raise the inertia, so the procedure always comes to rest. Where it comes to rest depends on the start, and it need not be the best possible grouping. Libraries therefore begin with centres that are spread out (a method called k-means++) and keep the best of several runs (<code>n_init</code>).</p>
+
+<section class="lab" data-lab="kmeans">
+ <h4>k-means, one step at a time</h4>
+ <p class="sub">Each press of Step performs one half of an iteration. Shaded regions show which centre is nearest; yellow markers are the centres, with their paths. Cluster colours are matched to the species they mostly contain, to make comparison easy. The algorithm never sees the species. Data: Palmer penguins, 333 birds; or 333 uniform random points.</p>
+ <p class="try"><b>Try</b> Step until it converges, then tick “colour by species” to see which birds were misplaced. Untick “standardise”: body mass is measured in grams and bill length in millimetres, so the clusters become horizontal bands of body mass. Press “new start” several times at k = 5: some starts end with a higher inertia than others. Finally switch to random points.</p>
+</section>
+
+<p>Three properties follow from the formula. Distances are Euclidean, so features must be on comparable scales: on all four penguin measurements, k-means agrees with the species at an ARI of 0.80 after standardising and 0.32 without. Squared distances favour round clusters of similar size. And every point is assigned, including outliers.</p>
+
+<h3>How many clusters?</h3>
+<p class="plain">k-means needs to be told the number of groups, and the data do not announce it. More groups always fit more tightly, so tightness alone cannot decide. Three kinds of evidence help: where adding a group stops paying off, how clearly the groups are separated, and whether the same groups come back when the method is run on a different part of the data.</p>
+<figure data-fig="choose"><figcaption><b>Three views of the choice of k for k-means on four standardised penguin measurements.</b> Inertia falls with every added cluster. The silhouette is highest at two. Stability is the agreement (ARI) between clusterings of two random 80% subsamples, averaged over 20 pairs: two, three and five clusters are reproducible, four and seven are not.</figcaption></figure>
+<p>Inertia always falls as \(k\) grows, so it cannot simply be minimised. The <b>elbow</b> rule of thumb looks for the \(k\) after which the gain flattens. Here the curve bends at two and again at three, without a clear answer. The <b>silhouette</b> asks, for each point, whether it sits clearly inside its own cluster.</p>
+
+<div class="fx">
+ <h4>The silhouette of a point</h4>
+ <div class="eq">\T{s}{s} = \frac{\T{b}{b} - \T{a}{a}}{\T{max}{\max(a, b)}}</div>
+ <p class="say"><b>Read it as:</b> “the distance to the nearest other cluster minus the distance to the own cluster, divided by the larger of the two”.</p>
+ <dl>
+  <dt data-t="a">a</dt><dd><b>The average distance from the point to the other points of its own cluster.</b> Small is good.</dd>
+  <dt data-t="b">b</dt><dd><b>The average distance from the point to the points of the nearest other cluster.</b> Large is good.</dd>
+  <dt data-t="max">\max(a, b)</dt><dd><b>The larger of the two.</b> Dividing by it brings the result between −1 and 1, whatever the units.</dd>
+  <dt data-t="s">s</dt><dd><b>The silhouette of the point.</b> Near 1: well inside its cluster. Near 0: on the border between two clusters. Negative: closer to another cluster than to its own. The silhouette of a whole clustering is the average over all points.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> A point with \(a = 1\) and \(b = 4\): \(s = (4 - 1)/4 = 0.75\). A border point with \(a = 2\) and \(b = 2.2\): \(s = 0.2/2.2 = 0.09\). A misplaced point with \(a = 3\) and \(b = 2\): \(s = -1/3 = -0.33\).</p></div>
+</div>
+
+<p>On the penguins the silhouette peaks at \(k = 2\) with 0.53, where the Gentoo penguins stand apart from the two smaller species. <b>Stability</b> asks a different question: would another sample give the same clusters?</p>
+<p>So which \(k\) is right? Two clusters separate Gentoo from the rest. Three approximate the species (ARI 0.80). Six approximate species and sex: male penguins are larger, and the six clusters agree with the six species-and-sex groups at an ARI of 0.74. The data have structure at several levels. No index can tell which level you need. That depends on what the clusters are for.</p>
+
+<h3>Hierarchies</h3>
+<p class="plain">Start with every case as a group of its own. Join the two groups that are closest. Then again the two closest, and so on until everything is one group. Drawn as a diagram, the joins form a family tree. You never have to say in advance how many groups you want: cut the tree higher for few groups, lower for many.</p>
+<p>Agglomerative clustering starts with every point as its own cluster and repeatedly merges the two closest clusters. The <b>linkage</b> defines the distance between two clusters: single (their closest pair of points), complete (the farthest pair), average, or Ward (the merge that increases inertia least). The result is a tree, the <b>dendrogram</b>. The number of clusters is chosen afterwards by cutting the tree.</p>
+
+<section class="lab" data-lab="dend">
+ <h4>Cut the tree</h4>
+ <p class="sub">Dendrogram of 60 randomly chosen penguins, Ward linkage on four standardised measurements. Each leaf is one bird. The height of a link is the distance at which two clusters were merged. Below the leaves: species (A Adelie, C Chinstrap, G Gentoo) and sex (f, m), which the algorithm did not see. Computed with SciPy.</p>
+ <p class="try"><b>Try</b> two clusters, then three, then six. The top split separates the Gentoo penguins. The next separates Adelie from Chinstrap. Further down, the branches largely follow sex within a species. Long vertical stretches without a merge mark well-separated groups.</p>
+</section>
+
+<p>The linkage matters. On all 333 penguins, cut at three clusters, Ward linkage reaches an ARI of 0.91 against the species, complete and average linkage 0.94. Single linkage reaches 0.65: it chains neighbouring points together and returns clusters of 213, 119 and 1 penguins.</p>
+
+<h3>Soft clusters: Gaussian mixtures</h3>
+<p class="plain">k-means says of every bird “you belong to group 2” and nothing more. A mixture model is more careful. It describes each group as a bell-shaped cloud, which may be stretched and tilted, and tells you for every bird how probable each group is: 95% group 2, 5% group 3. Birds between two clouds are marked as uncertain instead of being forced to one side.</p>
+<p>A Gaussian mixture model describes the data as a sum of \(k\) bell-shaped clouds, each with its own mean, its own table of covariances (unit 8) and a weight that says how large a share of the data it holds. Fitting alternates like k-means, with soft assignments in place of hard ones; the procedure is called the EM algorithm. k-means is the special case of equal, round clouds and hard assignments.</p>
+
+<div class="fx">
+ <h4>Soft assignment: the probability that a point belongs to a cloud</h4>
+ <div class="eq">\T{r}{r_{ik}} = \frac{\T{w}{\pi_k}\, \T{N}{\mathcal{N}(x_i \mid \mu_k, \Sigma_k)}}{\T{norm}{\sum_{j=1}^{K} \pi_j\, \mathcal{N}(x_i \mid \mu_j, \Sigma_j)}}</div>
+ <p class="say"><b>Read it as:</b> “the share of cloud k in the data times how well point i fits cloud k, divided by the same product added up over all clouds”. It is Bayes' rule of unit 8, with clouds in place of known classes.</p>
+ <dl>
+  <dt data-t="r">r_{ik}</dt><dd><b>The probability that point \(i\) belongs to cloud \(k\).</b> For each point these probabilities add up to 1 over the clouds.</dd>
+  <dt data-t="w">\pi_k</dt><dd><b>The weight of cloud \(k\):</b> the share of all points it accounts for. It plays the role of the prior.</dd>
+  <dt data-t="N">\mathcal{N}(x_i \mid \mu_k, \Sigma_k)</dt><dd><b>How well point \(i\) fits cloud \(k\):</b> the height of a bell curve in several dimensions at the place of the point. \(\mu_k\) is the centre of the cloud. \(\Sigma_k\), a capital sigma, is its table of covariances, which fixes the size, stretch and tilt of the cloud. Here the capital sigma is the name of that table; it does not mean “add up”.</dd>
+  <dt data-t="norm">\sum_{j=1}^{K} \pi_j\, \mathcal{N}(\dots)</dt><dd><b>The same product for every cloud, added up.</b> \(K\) is the number of clouds.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Two clouds with weights 0.6 and 0.4. A bird fits the first with a density of 0.02 and the second with 0.09. Products: \(0.6 \cdot 0.02 = 0.012\) and \(0.4 \cdot 0.09 = 0.036\). Probabilities: \(0.012/0.048 = 0.25\) and \(0.036/0.048 = 0.75\). The bird belongs to the second cloud with 75%. The values are made up.</p></div>
+</div>
+
+<p>Because a mixture is a probability model, the number of clouds can be chosen with a criterion that weighs how well the model fits against how many numbers it had to estimate. The usual one is called BIC.</p>
+
+<div class="fx">
+ <h4>BIC: good fit, minus a charge for every estimated number</h4>
+ <div class="eq">\T{bic}{\mathrm{BIC}} = \T{fit}{-2 \ln L} + \T{k}{m} \cdot\nobreak \T{n}{\ln n}</div>
+ <p class="say"><b>Read it as:</b> “minus two times the logarithm of the likelihood, plus the number of estimated values times the logarithm of the number of rows”. Lower is better.</p>
+ <dl>
+  <dt data-t="bic">\mathrm{BIC}</dt><dd><b>The Bayesian information criterion.</b> Only differences between models fitted to the same data mean anything.</dd>
+  <dt data-t="fit">-2 \ln L</dt><dd><b>The misfit.</b> \(L\) is the likelihood: how plausible the data are under the fitted model. \(\ln\) is the natural logarithm. A better fit makes this term smaller, and more clouds always fit better.</dd>
+  <dt data-t="k">m</dt><dd><b>The number of values the model had to estimate:</b> centres, covariances and weights of all clouds.</dd>
+  <dt data-t="n">\ln n</dt><dd><b>The logarithm of the number of rows:</b> the charge per estimated value.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> For two features, a cloud needs 2 values for its centre and 3 for its covariances; \(k\) clouds also need \(k - 1\) weights. Two clouds: \(m = 11\). Three clouds: \(m = 17\). With 333 birds, \(\ln 333 = 5.81\), so the six extra values of the third cloud cost \(6 \cdot 5.81 = 35\) and must improve the first term by more than that. They do: in the figure below the BIC falls from 1,752 for two clouds to 1,702 for three, and rises to 1,729 for four. The code cell repeats this on all four measurements, where every cloud needs 14 values: 2,524, then 2,495, then 2,541.</p></div>
+</div>
+
+<div class="two">
+<figure data-fig="gmm"><figcaption><b>Three Gaussian components fitted to bill length and bill depth.</b> Ellipses mark two standard deviations. Hollow points have less than 90% probability for their most likely component: 26 of 333. The mixture agrees with the species at an ARI of 0.91; k-means on the same two features reaches 0.82.</figcaption></figure>
+<figure data-fig="bic"><figcaption><b>BIC for one to six components</b> on the same two features. Lower is better. The minimum is at three.</figcaption></figure>
+</div>
+<p>On all four measurements the mixture reaches an ARI of 0.96, the best result in this unit. The species are elongated clouds: within a species, a larger bird has a longer bill, longer flippers and more mass. A full table of covariances models that. k-means assigns 22 Adelie penguins to the Chinstrap cluster.</p>
+
+<h3>Density: DBSCAN</h3>
+<p class="plain">Seen from a plane at night, towns are patches where lights are crowded together, whatever their outline. Between them lie single farmhouses that belong to no town. DBSCAN looks at data this way. You tell it what “crowded” means: how many neighbours within what distance. It then finds the crowded patches, of any shape and of any number, and labels everything else as noise.</p>
+
+<div class="fx">
+ <h4>The one rule of DBSCAN: when is a point in a crowd?</h4>
+ <div class="eq">x \text{ is a core point if}\quad \T{count}{\bigl|\, \T{N}{N_{\varepsilon}(x)} \,\bigr|} \;\ge\; \T{min}{\text{min\_samples}}</div>
+ <p class="say"><b>Read it as:</b> “a point is a core point if at least min_samples points, itself included, lie within the distance epsilon of it”.</p>
+ <dl>
+  <dt data-t="N">N_{\varepsilon}(x)</dt><dd><b>The neighbourhood of the point \(x\):</b> all points no farther from it than \(\varepsilon\). The Greek letter epsilon is the radius; in the software it is called <code>eps</code>.</dd>
+  <dt data-t="count">|\;\;|</dt><dd><b>“The number of”.</b> Around a set of things, the bars count its members.</dd>
+  <dt data-t="min">\text{min\_samples}</dt><dd><b>The smallest number of points that counts as a crowd.</b> You set it, together with the radius.</dd>
+  <dt>\ge</dt><dd><b>“Is at least.”</b></dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Radius 20 km, min_samples 15. A district with 22 districts within 20 km, itself included, is a core point. Core points that lie within 20 km of each other belong to the same cluster. A district with only 6 districts around it is not a core point; if one of them is a core point, it joins that cluster as a border point, and otherwise it is noise. There is no \(k\): the number of clusters follows from the two settings, and clusters can have any shape.</p></div>
+</div>
+
+<section class="lab" data-lab="map" data-wide>
+ <h4>Dense areas on a map</h4>
+ <p class="sub">Each dot is one census district, placed at its longitude and latitude. DBSCAN measures distance in kilometres on the sphere. The eight largest clusters are coloured, smaller ones are dark grey, noise is small and light. Data: California housing, a random sample of 3,000 of the 20,640 districts; clustered in your browser, identical to scikit-learn.</p>
+ <p class="try"><b>Try</b> the default (20 km, 15 districts): eleven dense areas, led by Los Angeles, the Bay Area and San Diego, and one district in eight left as noise. Raise the radius to 25 km: neighbouring metropolitan areas merge. Lower it to 8 km: the cities break up and noise grows. Then switch to k-means: it divides the whole state into k regions and has no notion of empty space.</p>
+</section>
+
+<p>DBSCAN applies one threshold for crowding to the whole dataset. If dense and sparse clusters coexist, no single radius fits both: on the map, the large cities merge before the smaller towns are found. <b>HDBSCAN</b> removes the radius by building a hierarchy over all levels of density and keeping the clusters that persist; scikit-learn provides it as <code>HDBSCAN</code>. On the penguins, both find only two clusters. Adelie and Chinstrap overlap without a gap in density between them.</p>
+
+<h3>Judging a clustering</h3>
+<p class="plain">A clustering method always returns groups, even for data that have none. So the result is a suggestion, and it has to earn trust. Ask whether the groups are tight and well separated, whether they come back on other data, and above all whether they differ in something you care about and did not feed in.</p>
+<table class="t">
+ <tr><th>Evidence</th><th>Question it answers</th><th>Tools</th></tr>
+ <tr><td>Internal indices</td><td>Are the clusters compact and well separated, in this geometry?</td><td>Silhouette, Davies–Bouldin, Calinski–Harabasz</td></tr>
+ <tr><td>Stability</td><td>Would another sample give the same clusters?</td><td>ARI between clusterings of subsamples or bootstrap samples</td></tr>
+ <tr><td>External agreement</td><td>Do the clusters match a grouping I already know?</td><td>ARI, adjusted mutual information</td></tr>
+ <tr><td>Usefulness</td><td>Do the clusters differ in something that was not used to form them, and do they lead to different actions?</td><td>Cluster profiles; a downstream test</td></tr>
+</table>
+<div class="note"><b>Clusters always appear.</b> In the first lab, k-means turns uniform random points into three tidy groups with a silhouette near 0.4, not far below the 0.47 of the real birds. Internal indices also share the geometry of k-means: they reward compact, round clusters and will rate a correct density-based result of curved clusters as poor. Use them to compare settings within one method. Treat a clustering as a hypothesis until it is stable and useful.</div>
+
+<p>A working order for a clustering project: decide what the clusters are for and choose the features accordingly. Scale them, and transform strongly skewed ones. With many correlated features, reduce the dimension first (unit 17), because distances lose contrast in high dimension (unit 7). Run two methods with different assumptions. Check stability. Then profile each cluster by its feature means, name it, and show the profiles to someone who knows the domain.</p>
+
+<h3>Anomaly detection: the points that fit no group</h3>
+<p class="plain">Clustering looks for groups. Anomaly detection asks the reverse question: which points belong to no group at all? A fraudulent payment, a broken sensor, a typing error in a database, a rare disease. Usually nobody has labelled these cases in advance, so the method has to work without labels. It gives every row a score for how unusual it is, and people look at the most unusual ones first.</p>
+<p>An <b>anomaly</b> or outlier is a row that differs from the bulk of the data. The detectors below never see a label. Each turns one idea of “different” into a score:</p>
+<ul>
+ <li><b>Far from its neighbours.</b> The distance to the k-th nearest neighbour (unit 7). Simple and strong, but one distance cannot serve dense and sparse regions at the same time.</li>
+ <li><b>Less dense than its neighbours.</b> The <b>local outlier factor</b> (LOF) compares the density around a point with the density around its neighbours. A value near 1 is normal; well above 1 means the point sits in a thinner region than its neighbours do.</li>
+ <li><b>Easy to isolate.</b> An <b>isolation forest</b> cuts the data with random splits, like the trees of unit 10 without a target. An unusual point ends up alone after few cuts.</li>
+ <li><b>Outside a fitted shape.</b> A robust Mahalanobis distance measures how far a point lies from an ellipse fitted to the bulk of the data; a one-class SVM (unit 9) draws a flexible boundary around it.</li>
+ <li><b>Badly rebuilt.</b> The reconstruction error of PCA (unit 17): a row that does not follow the usual correlations is rebuilt poorly from a few components.</li>
+</ul>
+
+<div class="fx">
+ <h4>The isolation forest score</h4>
+ <div class="eq">\T{s}{s(x)} = \T{two}{2}^{\,-\T{h}{\mathrm{E}[h(x)]} \,/\, \T{c}{c(n)}}</div>
+ <div class="eq">\T{c}{c(n)} = 2\,\T{H}{H(n-1)} -\nobreak \frac{2(n-1)}{n}</div>
+ <p class="say"><b>Read it as:</b> “the score is two to the power of minus the average path length, divided by the path length expected for a typical point”.</p>
+ <dl>
+  <dt data-t="h">\mathrm{E}[h(x)]</dt><dd><b>The average path length:</b> how many random cuts it takes, averaged over all trees, until point \(x\) sits alone in its own piece. Short for unusual points, long for points in a crowd.</dd>
+  <dt data-t="c">c(n)</dt><dd><b>The typical path length</b> in a random tree built on \(n\) points. It puts the path length on a common scale. Each tree uses a sample of \(n = 256\) rows by default.</dd>
+  <dt data-t="H">H(n-1)</dt><dd><b>The harmonic number</b> \(1 + \tfrac{1}{2} + \dots + \tfrac{1}{n-1}\), about \(\ln(n-1) + 0.5772\).</dd>
+  <dt data-t="two">2^{\dots}</dt><dd><b>Two to the power of a negative number:</b> between 0 and 1. The ratio 1 gives \(2^{-1} = 0.5\).</dd>
+  <dt data-t="s">s(x)</dt><dd><b>The anomaly score.</b> Near 1: isolated after very few cuts, clearly unusual. Around 0.5 or below: a normal point.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> For \(n = 256\): \(H(255) \approx \ln 255 + 0.5772 = 6.12\), so \(c(256) = 2 \cdot 6.12 - 2 \cdot 255/256 = 10.25\). A point isolated after 4 cuts on average scores \(2^{-4/10.25} = 0.76\). A point that needs 10.25 cuts scores \(2^{-1} = 0.50\); one that needs 14 scores \(2^{-14/10.25} = 0.39\).</p></div>
+</div>
+
+<p>To see how well such scores work, the experiment hides a few known anomalies in otherwise normal data. The 357 benign tumours of unit 5 are joined by 10 malignant ones drawn at random, 2.7% of the 367 rows. The detectors see all 30 measurements, logged and standardised, and no labels. The labels are used only afterwards, to check the ranking. Repeating this with 30 different draws of the 10 malignant tumours gives:</p>
+<table class="t">
+ <tr><th>Detector</th><th>Average precision (± spread over draws)</th><th>ROC AUC</th><th>Malignant among the 10 most unusual (range)</th></tr>
+ <tr><td>Isolation forest</td><td>0.44 ± 0.11</td><td>0.94</td><td>4.2 (3 to 8)</td></tr>
+ <tr><td>Local outlier factor, 20 neighbours</td><td>0.44 ± 0.12</td><td>0.93</td><td>5.0 (2 to 7)</td></tr>
+ <tr><td>Distance to the 10th neighbour</td><td>0.33 ± 0.09</td><td>0.92</td><td>3.4 (1 to 7)</td></tr>
+ <tr><td>Robust Mahalanobis distance</td><td>0.17 ± 0.05</td><td>0.88</td><td>1.9 (0 to 4)</td></tr>
+ <tr><td>One-class SVM</td><td>0.16 ± 0.06</td><td>0.88</td><td>0.9 (0 to 3)</td></tr>
+ <tr><td>PCA reconstruction error, 5 components</td><td>0.09 ± 0.04</td><td>0.74</td><td>0.7 (0 to 3)</td></tr>
+ <tr><td>Random order</td><td>0.03</td><td>0.50</td><td>0.27</td></tr>
+</table>
+<p>Four lessons follow. The best detectors put malignant tumours far ahead of chance: an average precision of 0.44 where random order gives 0.03. Detectors that assume one global shape, such as the ellipse of the Mahalanobis distance, do worse when the normal data themselves are not ellipse-shaped. The spread is large: with only 10 anomalies, the isolation forest catches 3 tumours in one draw and 8 in another, so a single evaluation says little. And more features are not automatically better. On the two features of the lab, chosen because they are known to separate malignant from benign tumours, the isolation forest reaches an average precision between 0.54 and 0.81 depending on the draw. Without such knowledge, irrelevant features dilute the distances, as unit 7 showed.</p>
+
+<div class="fx">
+ <h4>Precision at k: how many of the top alarms are real</h4>
+ <div class="eq">\T{pk}{\mathrm{precision@}k} = \frac{\T{hits}{\text{anomalies among the top } k}}{\T{k}{k}}</div>
+ <p class="say"><b>Read it as:</b> “of the k rows with the highest scores, which someone has time to check, the share that are really anomalies”.</p>
+ <dl>
+  <dt data-t="k">k</dt><dd><b>The review budget:</b> how many flagged rows people can look at, per day or per batch.</dd>
+  <dt data-t="hits">\text{anomalies among the top } k</dt><dd><b>The hits</b> among the \(k\) rows with the highest scores.</dd>
+  <dt data-t="pk">\mathrm{precision@}k</dt><dd><b>Precision at k.</b> It answers the practical question directly. Compare it with the base rate, which is what checking \(k\) random rows would give.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> The isolation forest puts on average 4.2 malignant tumours among its 10 highest scores: precision@10 \(= 4.2 / 10 = 0.42\). Ten random tumours would contain \(10 \cdot 10 / 367 = 0.27\) malignant ones on average, a precision of 0.027.</p></div>
+</div>
+
+<section class="lab" data-lab="anomaly" data-wide>
+ <h4>Ten malignant tumours among 357 benign ones</h4>
+ <p class="sub">Each dot is a tumour, placed by two of its measurements (logged and standardised). The detector sees no labels. The background shows how unusual each spot would be (the stronger the tint, the more unusual), and outlined dots are the ones flagged for review. Orange dots are the 10 malignant tumours. Data: breast-cancer diagnostics (Street, Wolberg and Mangasarian, 1993).</p>
+ <p class="try"><b>Try</b> the isolation forest with 3% flagged: its map is made of rectangles, because it cuts along the axes. Most flags are malignant tumours; the others are small benign tumours with unusually many concave points, rare but not wrong. Switch to LOF and the k-NN distance: their maps follow the outline of the benign cloud. The Mahalanobis map is a set of nested ellipses, tolerant along the long axis of the cloud and strict across it, and it catches fewer malignant tumours. Draw new tumours a few times and watch the number caught change.</p>
+</section>
+
+<p>Three practical points. The <code>contamination</code> setting of scikit-learn's detectors only sets the threshold of the yes/no output; the ranking stays the same. Fix the threshold from the review budget instead, as with the costs in unit 14. Scale the features first, because every detector here measures distance or density in some form. And treat the flagged rows as candidates. An anomaly is unusual, which is a different thing from wrong or interesting: a detector also flags rare but correct cases, and someone who knows the domain has to look.</p>
+
+<div data-code="setup"></div>
+<div data-code="kmeans"></div>
+<div data-code="choosek"></div>
+<div data-code="compare"></div>
+<div data-code="geo"></div>
+<div data-code="anomaly"></div>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>Customer and account segmentation.</b> Cluster on behaviour, such as volume, product mix, channel and growth. Profile each segment and attach a different action to each. A segment that does not change what you do is not worth keeping.</li>
+  <li><b>Territory planning.</b> k-means on coordinates yields compact regions, as in the map lab. Real territories also need balanced workload, which calls for constrained variants or a post-processing step.</li>
+  <li><b>Hot spots and anomalies.</b> DBSCAN finds dense areas of any shape: prescribing clusters on a map, bursts of events in time, groups of similar transactions. Its noise points are candidates for a closer look.</li>
+  <li><b>Data quality checks.</b> An isolation forest on each new load of a market-data table flags rows that do not look like the rest, such as a pack price in cents where euros are expected. Reviewing the top 20 each time costs minutes and catches errors before a dashboard shows them.</li>
+  <li><b>Pharmacovigilance and fraud.</b> Rare combinations of drug, dose and event, or unusual claims patterns, are anomaly-detection problems with a review team at the end. Measure the detectors by precision at the team’s daily budget.</li>
+  <li><b>Patient subgroups.</b> Tempting and risky. A cluster is a candidate subtype only if it is stable across cohorts and differs in outcomes or treatment response that were not used for clustering.</li>
+  <li><b>Compressing categories.</b> Cluster thousands of products or diagnosis codes by their usage profile and use the cluster as a feature in a supervised model.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://scikit-learn.org/stable/modules/clustering.html">scikit-learn user guide, <i>Clustering</i></a>: all methods of this unit side by side, and the section on clustering performance evaluation.</li>
+ <li><a href="https://www.statlearning.com/">James, Witten, Hastie and Tibshirani, <i>An Introduction to Statistical Learning</i></a>, chapter 12: k-means and hierarchical clustering with their practical issues.</li>
+ <li><a href="https://doi.org/10.1016/0377-0427(87)90125-7">Rousseeuw (1987), <i>Silhouettes: a graphical aid to the interpretation and validation of cluster analysis</i></a>.</li>
+ <li>Ester, Kriegel, Sander and Xu (1996), <i>A density-based algorithm for discovering clusters in large spatial databases with noise</i>, KDD-96: the DBSCAN paper.</li>
+ <li><a href="https://arxiv.org/abs/1502.02555">Hennig (2015), <i>What are the true clusters?</i></a>: why the right clustering depends on the purpose.</li>
+ <li><a href="https://doi.org/10.1371/journal.pone.0090081">Gorman, Williams and Fraser (2014), <i>Ecological sexual dimorphism and environmental variability within a community of Antarctic penguins</i></a>: the source of the penguin data, and the reason six clusters make sense.</li>
+ <li><a href="https://doi.org/10.1109/ICDM.2008.17">Liu, Ting and Zhou (2008), <i>Isolation forest</i></a>, and <a href="https://doi.org/10.1145/342009.335388">Breunig and others (2000), <i>LOF: identifying density-based local outliers</i></a>.</li>
+ <li><a href="https://doi.org/10.1007/s10618-015-0444-8">Campos and others (2016), <i>On the evaluation of unsupervised outlier detection</i></a>: why rankings of detectors vary so much between data sets.</li>
+</ul>

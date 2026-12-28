@@ -1,0 +1,194 @@
+<p class="lede">A model can be accurate on average and still make most of its mistakes at the expense of one group of people. This unit shows where such a pattern comes from, how to measure it, why no model can satisfy every definition of fairness at once, and what each repair costs.</p>
+<ul class="goals">
+ <li>Recognise how bias enters through past decisions, proxies and the choice of the target</li>
+ <li>Compute selection rates, error rates and precision per group, and read them together</li>
+ <li>Explain why calibration and equal error rates conflict when base rates differ</li>
+ <li>Apply reweighing and group thresholds, and state what they cost</li>
+</ul>
+
+<section class="start">
+ <h3>The idea in everyday terms</h3>
+ <p>A new bank clerk learns the job by watching an experienced colleague for a year. The colleague is good with numbers but has one habit: applicants from one part of town are turned down more often than their finances justify. The new clerk never hears the habit explained. She simply copies what she sees, and after a year she does it more consistently than her teacher. Learning from examples means exactly this. A model trained on past decisions learns the good judgement in them and the bad habits alike.</p>
+ <p>Fairness in machine learning asks a simple question with a difficult answer: who bears the mistakes? Every model makes errors. If the errors fall evenly, the model is unpleasant for everyone in the same way. If they pile up in one group, some people are turned down who would have repaid, or are left without treatment they needed, because of the group they belong to.</p>
+ <p>The data are 6,000 simulated loan applications from this repository, in two groups called A and B. Simulated data are used on purpose: the simulation records whether each applicant would have repaid, and it says exactly how the past decisions were biased. Real data would hide both.</p>
+ <div class="kw" data-terms="fairness|protected attribute|proxy|label bias|selection rate|true positive rate|false positive rate|reweighing"></div>
+</section>
+
+<h3>Where bias enters</h3>
+<p class="plain">A model has no opinions of its own. Unfair patterns reach it through the data and through the questions it is asked. The most common routes are past decisions used as the target, features that stand in for group membership, and a target that measures something slightly different from what really matters.</p>
+<p>The group that a fairness analysis protects is described by a <b>protected attribute</b>, such as sex, age or ethnic origin. Bias can enter at five points:</p>
+<ul>
+ <li><b>The target.</b> When the label is a past human decision, the model learns that decision, prejudice included. This is called <b>label bias</b>. A well-known case from health care: an algorithm in US hospitals used past health care costs as its target, as a stand-in for health need. Because less money had been spent on Black patients with the same needs, the algorithm rated them as healthier than they were (Obermeyer and colleagues, 2019). Changing the target fixed most of the problem.</li>
+ <li><b>Proxies.</b> Deleting the protected attribute does not delete the information. A postcode, a first name or a shopping pattern can stand in for it. Such a feature is a <b>proxy</b>.</li>
+ <li><b>Representation.</b> A group that is rare in the training data gets a model that fits it less well, and its measured rates are noisier (unit 6).</li>
+ <li><b>Measurement.</b> A feature measured less accurately in one group, such as a symptom score validated on another population, carries more noise there.</li>
+ <li><b>Feedback.</b> Only approved loans produce a repayment record. A group that was rarely approved remains a group about which little is known. The simulation of this unit sidesteps that problem by knowing every outcome; real lending data cannot.</li>
+</ul>
+
+<h3>The loan data</h3>
+<p class="plain">In the simulation, whether someone repays depends only on income, debt, the size of the loan, the length of the credit history, the years in employment and education. Group B earns less on average, so it repays somewhat less often. The bank's past decisions used the same factors and added a penalty for group B on top. The postcode gives the group away completely.</p>
+<table class="t">
+ <tr><th>Group</th><th>Applicants</th><th>Approved in the past</th><th>Would repay</th><th>Median income</th></tr>
+ <tr><td>A</td><td>3,927</td><td>84.7%</td><td>85.6%</td><td>46,300</td></tr>
+ <tr><td>B</td><td>2,073</td><td>61.4%</td><td>80.4%</td><td>35,600</td></tr>
+</table>
+<p>The gap in repayment is 5 percentage points. The gap in past approvals is 23. Most of the difference in the decisions comes from the penalty. The finances explain only a small part of it. The first digits of the postcode are 201 to 204 in group A and 101 to 103 in group B, so a model that sees the postcode can tell the groups apart perfectly.</p>
+
+<h3>A model copies the past, and sharpens it</h3>
+<p class="plain">Train a model to predict the past decisions and it reproduces the penalty, because the penalty is part of what it was asked to predict. Remove the group column and nothing changes, because the postcode tells the model the group anyway. Only a different target, the actual repayment, removes the penalty at its root.</p>
+<p>The lab trains logistic-regression models (unit 5) on 3,600 applications and tests them on the other 2,400. Each model approves the same overall share as the bank did, 76.65%, so that the groups can be compared on equal terms.</p>
+<section class="lab" data-lab="source">
+ <h4>Where the unequal treatment comes from</h4>
+ <p class="sub">Choose what the model learns from and which features it may use. Bars: the share of each group that the model approves, and the share of each group's future repayers that it approves. Ticks: the same numbers for the bank's past decisions. All models approve 76.65% of the 2,400 test applicants. Data: simulated loan applications (this repository).</p>
+ <p class="try"><b>Try</b> “Past decisions” with all features: group B is approved 48% of the time, less often than by the bank itself (61%). Remove the group: nothing changes, because the postcode stands in for it. Remove the postcode too: the gap shrinks to 81% against 68%. Then switch to “Repayment”. Finally go back to past decisions with all features and tick “Reweigh”.</p>
+</section>
+<p>The model trained on past decisions with all features approves 91.7% of group A and 48.0% of group B. It is more extreme than the bank, because a model applies a pattern without exception where people apply it unevenly. Of the applicants in group B who would have repaid, it approves only 55%; in group A, 96%. Removing the group column changes these numbers by less than half a percentage point. Removing the postcode as well brings group B to 67.9%. Trained on actual repayment and without group and postcode, the model approves 80.6% of group A and 69.1% of group B. The remaining gap is real in this simulation: group B earns less, and income predicts repayment.</p>
+
+<h3>Measuring fairness: three families</h3>
+<p class="plain">There are three natural ways to ask whether a decision is fair to two groups. Are both groups approved equally often? Among the people who deserve approval, are both groups approved equally often? And when the model says yes, is it right equally often in both groups? Each question gives a different number, and each has a good argument behind it.</p>
+<p>All three are read off the confusion matrix (unit 5), computed separately for each group. In this unit, “positive” means “would repay”, and the decision is an approval.</p>
+
+<div class="fx">
+ <h4>Selection rate and the ratio between groups</h4>
+ <div class="eq">\T{sr}{\mathrm{SR}_g} = \frac{\T{ap}{\text{approved in group } g}}{\T{all}{\text{applicants in group } g}}</div>
+ <div class="eq">\T{ratio}{\text{ratio}} = \frac{\T{srB}{\mathrm{SR}_{\text{B}}}}{\T{srA}{\mathrm{SR}_{\text{A}}}}</div>
+ <p class="say"><b>Read it as:</b> “the selection rate of a group is the share of its applicants that are approved; the ratio compares the less favoured group with the more favoured one”.</p>
+ <dl>
+  <dt data-t="ap">\text{approved in group } g</dt><dd><b>The number of positive decisions</b> for members of group \(g\).</dd>
+  <dt data-t="all">\text{applicants in group } g</dt><dd><b>The number of people in the group</b> who were decided on.</dd>
+  <dt data-t="sr">\mathrm{SR}_g</dt><dd><b>The selection rate</b> of group \(g\). Equal selection rates are called <b>demographic parity</b>.</dd>
+  <dt data-t="srB">\mathrm{SR}_{\text{B}}</dt><dd><b>The selection rate of the less favoured group.</b></dd>
+  <dt data-t="srA">\mathrm{SR}_{\text{A}}</dt><dd><b>The selection rate of the more favoured group.</b></dd>
+  <dt data-t="ratio">\text{ratio}</dt><dd><b>The selection-rate ratio.</b> 1 means parity. US employment guidelines treat a ratio below 0.8, the “four-fifths rule”, as a sign of adverse impact that needs a justification.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> The bank's past decisions: 61.4% of group B and 84.7% of group A were approved, a ratio of \(0.614 / 0.847 = 0.72\). The model that copies those decisions: \(0.480 / 0.917 = 0.52\). The model trained on repayment without group and postcode: \(0.691 / 0.806 = 0.86\).</p></div>
+</div>
+
+<p>Demographic parity ignores who would repay. When the groups really differ in the outcome, as here, forcing equal selection rates means approving more applicants who will default in one group or turning down more good applicants in the other. The second family therefore compares errors.</p>
+
+<div class="fx">
+ <h4>Error rates per group</h4>
+ <div class="eq">\T{tpr}{\mathrm{TPR}_g} = \frac{\T{tp}{\text{approved among those in } g \text{ who would repay}}}{\T{p}{\text{those in } g \text{ who would repay}}}</div>
+ <div class="eq">\T{fpr}{\mathrm{FPR}_g} = \frac{\T{fp}{\text{approved among those in } g \text{ who would default}}}{\T{n}{\text{those in } g \text{ who would default}}}</div>
+ <p class="say"><b>Read it as:</b> “the true positive rate is the share of the group's good applicants who are approved; the false positive rate is the share of the group's bad applicants who are approved”.</p>
+ <dl>
+  <dt data-t="tp">\text{approved among those who would repay}</dt><dd><b>The true positives</b> of the group.</dd>
+  <dt data-t="p">\text{those who would repay}</dt><dd><b>All actual positives</b> of the group.</dd>
+  <dt data-t="tpr">\mathrm{TPR}_g</dt><dd><b>The true positive rate,</b> the recall of unit 5. Equal true positive rates are called <b>equal opportunity</b>: a good applicant has the same chance in both groups.</dd>
+  <dt data-t="fp">\text{approved among those who would default}</dt><dd><b>The false positives</b> of the group.</dd>
+  <dt data-t="n">\text{those who would default}</dt><dd><b>All actual negatives</b> of the group.</dd>
+  <dt data-t="fpr">\mathrm{FPR}_g</dt><dd><b>The false positive rate.</b> Equal true <i>and</i> false positive rates are called <b>equalised odds</b>.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers,</b> for the repayment model with one threshold. Group A: 86.1% of the applicants who would repay are approved, and 47.8% of those who would default. Group B: 77.2% and 35.8%. A good applicant in group B is turned down \(1 - 0.772 = 22.8\%\) of the time, in group A \(13.9\%\).</p></div>
+</div>
+
+<div class="fx">
+ <h4>Precision per group</h4>
+ <div class="eq">\T{ppv}{\mathrm{PPV}_g} = \frac{\T{tp}{\text{approved in } g \text{ who repay}}}{\T{ap}{\text{approved in } g}}</div>
+ <p class="say"><b>Read it as:</b> “of the group's approved applicants, the share who repay”.</p>
+ <dl>
+  <dt data-t="tp">\text{approved who repay}</dt><dd><b>The true positives</b> of the group.</dd>
+  <dt data-t="ap">\text{approved in } g</dt><dd><b>All approvals</b> in the group.</dd>
+  <dt data-t="ppv">\mathrm{PPV}_g</dt><dd><b>The precision,</b> or positive predictive value. Equal values are called <b>predictive parity</b>: an approval means the same in both groups. A related demand is <b>calibration within groups</b> (unit 14): a score of 0.8 means 80% repay, whichever group the applicant belongs to.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> The repayment model: 91.5% of the approved in group A repay, 89.9% in group B. Its probabilities are also calibrated in both groups: among applicants scored 0.9 or higher, 94.4% of group A and 94.1% of group B repay.</p></div>
+</div>
+
+<section class="lab" data-lab="thresholds" data-wide>
+ <h4>One threshold or two</h4>
+ <p class="sub">The repayment model, trained without group and postcode, scores 2,400 test applicants. Set the score above which each group is approved. The curves show, for every possible threshold, the share of good applicants approved (up) against the share of bad applicants approved (across), one curve per group; the dots are the current thresholds. Data: simulated loan applications.</p>
+ <p class="try"><b>Try</b> “Same threshold”: precision is nearly equal, error rates are not. Then “Equal opportunity”: group B needs a lower threshold. Its good applicants now have the same chance as those of group A, its precision drops from 90% to 88%, and more approved loans default. “Equal approval rates” pushes group B's threshold even lower. No setting makes all three rows equal.</p>
+</section>
+
+<h3>Why not all at once</h3>
+<p class="plain">It would be pleasant to have all three kinds of fairness at the same time. Mathematically this is impossible whenever the groups differ in how often the outcome occurs, unless the model is perfect. The reason fits into one line of arithmetic.</p>
+<p>Chouldechova (2017) and Kleinberg, Mullainathan and Raghavan (2016) proved this independently. The relation below follows from the definitions alone.</p>
+
+<div class="fx">
+ <h4>The relation that rules out perfect fairness</h4>
+ <div class="eq">\T{fpr}{\mathrm{FPR}} = \T{odds}{\frac{p}{1 - p}} \cdot\nobreak \T{prec}{\frac{1 - \mathrm{PPV}}{\mathrm{PPV}}} \cdot\nobreak \T{tpr}{\mathrm{TPR}}</div>
+ <p class="say"><b>Read it as:</b> “within each group, the false positive rate equals the odds of the base rate, times the odds of a wrong approval, times the true positive rate”.</p>
+ <dl>
+  <dt data-t="odds">\frac{p}{1 - p}</dt><dd><b>The odds of the base rate:</b> \(p\) is the share of the group who would repay. This is the number in which the groups differ.</dd>
+  <dt data-t="prec">\frac{1 - \mathrm{PPV}}{\mathrm{PPV}}</dt><dd><b>The odds of a wrong approval:</b> wrong approvals per correct approval.</dd>
+  <dt data-t="tpr">\mathrm{TPR}</dt><dd><b>The true positive rate</b> of the group.</dd>
+  <dt data-t="fpr">\mathrm{FPR}</dt><dd><b>The false positive rate</b> of the group. If PPV and TPR are equal in both groups and \(p\) is not, the FPR must differ.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers,</b> the repayment model with one threshold. Group A: \(p = 0.856\), PPV 0.915, TPR 0.861, so \(\mathrm{FPR} = 5.94 \cdot 0.093 \cdot 0.861 = 0.48\). Group B: \(p = 0.805\), PPV 0.899, TPR 0.772, so \(\mathrm{FPR} = 4.13 \cdot 0.112 \cdot 0.772 = 0.36\). Both match the measured rates. If both groups keep the same precision, equal false positive rates force different true positive rates, and equal true positive rates force different false positive rates.</p></div>
+</div>
+<p>The conflict is not a weakness of a particular model. It is a choice that someone has to make on purpose, and document. Which error matters more depends on the decision.</p>
+
+<h3>What can be done, and what it costs</h3>
+<p class="plain">There are three moments at which to intervene: before learning, by changing the data; during learning, by adding a rule to the training; and after learning, by setting different thresholds. Each has a price, usually a little accuracy, and some of them raise legal questions of their own.</p>
+<ul>
+ <li><b>Change the target.</b> Where the label is a biased decision and a better outcome is available, use the outcome. Here this does more than anything else.</li>
+ <li><b>Remove proxies, with care.</b> Removing the group alone is called “fairness through unawareness” and fails whenever a proxy remains, as the lab showed. Removing every correlated feature also removes legitimate information, such as income.</li>
+ <li><b>Reweigh the training rows</b> (Kamiran and Calders, 2012), so that group and label become unrelated in the weighted data.</li>
+ <li><b>Constrain the training.</b> Methods such as the exponentiated-gradient reduction in the Fairlearn library search for the most accurate model whose fairness gap stays below a chosen limit.</li>
+ <li><b>Set a threshold per group</b> (Hardt, Price and Srebro, 2016), for example to equalise the true positive rates. This needs the protected attribute at decision time, which the law may forbid in some uses.</li>
+</ul>
+
+<div class="fx">
+ <h4>Reweighing: a weight for each combination of group and label</h4>
+ <div class="eq">\T{w}{w(a, y)} = \frac{\T{pa}{P(A = a)} \cdot\nobreak \T{py}{P(Y = y)}}{\T{pay}{P(A = a,\, Y = y)}}</div>
+ <p class="say"><b>Read it as:</b> “the weight of a row is the share it would have if group and label were unrelated, divided by the share it actually has”.</p>
+ <dl>
+  <dt data-t="pa">P(A = a)</dt><dd><b>The share of group \(a\)</b> among all rows.</dd>
+  <dt data-t="py">P(Y = y)</dt><dd><b>The share of label \(y\)</b> among all rows, here approved (1) or rejected (0).</dd>
+  <dt data-t="pay">P(A = a,\, Y = y)</dt><dd><b>The share of rows that are in group \(a\) and have label \(y\).</b></dd>
+  <dt data-t="w">w(a, y)</dt><dd><b>The weight.</b> Above 1 for combinations that are rarer than independence would predict, below 1 for those that are more common. The model is then trained with these weights.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers,</b> on all 6,000 applications. Group B is 34.55% of the rows, approvals are 76.65%, and approved applicants of group B are 21.20%. So \(w(\text{B}, 1) = 0.3455 \cdot 0.7665 / 0.2120 = 1.25\). Rejected applicants of group B are 13.35% of the rows: \(w(\text{B}, 0) = 0.3455 \cdot 0.2335 / 0.1335 = 0.60\). With these weights the approval share of group B becomes \(1{,}272 \cdot 1.25 / (1{,}272 \cdot 1.25 + 801 \cdot 0.60) = 0.77\), the same as overall.</p></div>
+</div>
+
+<p>Reweighing the past decisions brought the model from 91.7% against 48.0% to 78.9% against 72.3%, and the true positive rates from 0.96 against 0.55 to 0.84 against 0.80. The equal-opportunity thresholds of the second lab cost little in this simulation: with thresholds of 0.796 for group A and 0.750 for group B, both groups reach a true positive rate of 0.82; 362 good applicants are turned down instead of 339, and 164 approved loans default instead of 166.</p>
+
+<h3>Choosing a criterion</h3>
+<p class="plain">Which definition to use is a decision about values, made with the people affected and the people responsible. The analyst's task is to show the options with their consequences in numbers, to write the choice down, and to keep measuring it after deployment.</p>
+<table class="t">
+ <tr><th>Situation</th><th>Often preferred criterion</th><th>Reason</th></tr>
+ <tr><td>Who receives a benefit, such as a treatment programme or a screening invitation</td><td>Equal true positive rates</td><td>Those who need it should have the same chance of receiving it in every group</td></tr>
+ <tr><td>Lending, insurance pricing</td><td>Calibration within groups, plus a check of error rates</td><td>A score must mean the same risk for everyone; error rates show who carries the mistakes</td></tr>
+ <tr><td>Shortlists where the target itself is doubtful, such as past hiring decisions</td><td>Selection rates, with the four-fifths ratio as a warning sign</td><td>When the label is not trusted, error rates measured against it are not trusted either</td></tr>
+ <tr><td>Triage under scarce capacity</td><td>Equal false negative rates in the high-risk class</td><td>Missed urgent cases cause the most harm</td></tr>
+</table>
+<p>In the European Union, AI systems that assess the creditworthiness of natural persons or establish their credit score are classified as high-risk under the AI Act (Annex III, point 5(b)). Their providers must examine training data for possible biases and take measures to detect, prevent and mitigate them (Article 10(2)(f) and (g)). The AI implementation course in this project treats the legal side in its week on EU law. Whatever the criterion, the per-group numbers belong in the model card (unit 21), and they are monitored after deployment like every other metric.</p>
+
+<h3>Tune it</h3>
+<table class="t">
+ <tr><th>Setting</th><th>What it does</th><th>Guidance</th></tr>
+ <tr><td>Target</td><td>Decides what the model learns to imitate.</td><td>Prefer an outcome over a past decision; check what the target really measures.</td></tr>
+ <tr><td>Features</td><td>Can carry group membership as proxies.</td><td>Test each feature's power to predict the group; remove proxies that have no legitimate role.</td></tr>
+ <tr><td>Fairness criterion</td><td>Decides which gap is closed.</td><td>Choose with stakeholders and write it down; report all three families anyway.</td></tr>
+ <tr><td>Mitigation</td><td>Reweighing, constraints, or group thresholds.</td><td>Start with the target and the data; check the legal room for group-specific thresholds.</td></tr>
+ <tr><td>Size of the groups</td><td>Small groups give noisy rates.</td><td>Report each rate with an interval (unit 6); a gap within the noise is not evidence.</td></tr>
+</table>
+
+<div data-code="setup"></div>
+<div data-code="copy"></div>
+<div data-code="metrics"></div>
+<div data-code="impossible"></div>
+<div data-code="thresholds"></div>
+<div data-code="reweigh"></div>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>Patient identification.</b> A model that flags undiagnosed patients from claims or market data should be checked by sex, age band and region. A lower true positive rate in one group means its patients are found later.</li>
+  <li><b>Targeting of health care professionals.</b> A model trained on past sales calls learns the old call plan. Rural practices or small specialties that were rarely visited look unpromising because they were rarely visited.</li>
+  <li><b>Clinical trial recruitment.</b> Site and patient selection models can reproduce the under-representation of older patients or women in earlier trials; compare selection rates with the disease population.</li>
+  <li><b>Any model with a human decision as its label.</b> Ask first whether an outcome exists that could replace the decision as the target.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://fairmlbook.org/">Barocas, Hardt and Narayanan, <i>Fairness and Machine Learning: Limitations and Opportunities</i></a> (MIT Press, 2023), free online.</li>
+ <li><a href="https://arxiv.org/abs/1610.02413">Hardt, Price and Srebro (2016), <i>Equality of opportunity in supervised learning</i></a>.</li>
+ <li><a href="https://arxiv.org/abs/1610.07524">Chouldechova (2017), <i>Fair prediction with disparate impact</i></a>, and <a href="https://arxiv.org/abs/1609.05807">Kleinberg, Mullainathan and Raghavan (2016), <i>Inherent trade-offs in the fair determination of risk scores</i></a>.</li>
+ <li><a href="https://doi.org/10.1007/s10115-011-0463-8">Kamiran and Calders (2012), <i>Data preprocessing techniques for classification without discrimination</i></a>.</li>
+ <li><a href="https://doi.org/10.1126/science.aax2342">Obermeyer, Powers, Vogeli and Mullainathan (2019), <i>Dissecting racial bias in an algorithm used to manage the health of populations</i></a>, Science.</li>
+ <li><a href="https://fairlearn.org/">Fairlearn</a>: metrics per group and mitigation methods for scikit-learn models.</li>
+</ul>

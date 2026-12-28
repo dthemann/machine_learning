@@ -1,0 +1,199 @@
+<p class="lede">A forecast predicts the future of a series of measurements from its past. The order in time changes the rules of the earlier units. Rows can no longer be shuffled, the test has to follow the calendar, and every feature must be known on the day the forecast is made. Simple methods are also harder to beat than most people expect.</p>
+<ul class="goals">
+ <li>Split and validate in time order with a rolling-origin backtest</li>
+ <li>Build baselines and lag features from what is known on the forecast day</li>
+ <li>Judge forecasts by horizon with MAE, MASE, bias and prediction intervals</li>
+</ul>
+
+<section class="start">
+ <h3>The idea in everyday terms</h3>
+ <p>How many bikes will be rented next Saturday? A sensible first answer needs no mathematics: about as many as last Saturday. This rule of thumb, “the near future looks like the recent past”, is the baseline of all forecasting, and it is surprisingly hard to beat. A forecasting model earns its keep only by doing clearly better.</p>
+ <p>Time adds one strict rule that the earlier units did not have. You cannot use tomorrow's newspaper. Everything the model is given must have been known on the day the forecast was made, and it must be tested the way it will be used: pretend it is last March, hide everything that came after, forecast April, and compare with what happened. Then pretend it is April, and so on. This game is called a backtest. Shuffling the days and testing on a random selection, as in unit 6, would let the model peek at Wednesday to guess Tuesday.</p>
+ <p>The unit uses two series: the monthly number of airline passengers from 1949 to 1960, 144 months, and the daily bike rentals in Washington DC for 2011 and 2012, 731 days.</p>
+ <div class="kw" data-terms="time series|forecast|seasonality|naive forecast|lag|rolling mean|backtest|MASE"></div>
+</section>
+
+<h3>The parts of a series</h3>
+<p class="plain">Most series are a mixture of three things: a slow rise or fall over the years, a pattern that repeats with the calendar, and a rest that follows no rule. Taking a series apart into these three makes each of them visible.</p>
+<p>Most series combine a <b>level</b> that changes slowly (the trend), a pattern that repeats with the calendar (<b>seasonality</b>), and a remainder.</p>
+
+<div class="fx">
+ <h4>A series taken apart</h4>
+ <div class="eq">\T{y}{y_t} = \T{T}{T_t} \times\nobreak \T{S}{S_t} \times\nobreak \T{R}{R_t}</div>
+ <p class="say"><b>Read it as:</b> “the value at time t is the trend at that time, times the seasonal factor of that time, times a remainder”. This is the multiplicative form. In the additive form the three parts are added.</p>
+ <dl>
+  <dt data-t="y">y_t</dt><dd><b>The observed value at time \(t\).</b> The small \(t\) counts the time steps: months for the airline series, days for the bikes.</dd>
+  <dt data-t="T">T_t</dt><dd><b>The trend:</b> the level of the series with the calendar pattern smoothed away.</dd>
+  <dt data-t="S">S_t</dt><dd><b>The seasonal factor.</b> 1.22 means “22% above the trend in this month every year”, 0.80 means 20% below. It repeats with the period of the season.</dd>
+  <dt data-t="R">R_t</dt><dd><b>The remainder:</b> what trend and season leave unexplained. Near 1 when the two describe the series well.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> In a July the trend stands at 400 thousand passengers, the factor for July is 1.22 and the remainder is 1.02: \(400 \cdot 1.22 \cdot 1.02 = 498\) thousand. For the real series the trend rises from 127 to 475 thousand, July and August run 22 to 23% above it and November 20% below. Multiplying fits when the seasonal swings grow with the level, as they do here; adding fits when they stay the same size.</p></div>
+</div>
+
+<figure data-fig="decomp"><figcaption><b>Monthly airline passengers, 1949 to 1960, split into trend, seasonal factor and remainder.</b> The decomposition is multiplicative: passengers = trend × seasonal factor × remainder. The trend rises from 127 to 475 thousand. July and August run 22 to 23% above the trend, November 20% below. The remainder stays mostly within 5% of the product of the two. Classical decomposition with statsmodels.</figcaption></figure>
+
+<p>Neighbouring values resemble each other: the daily bike rentals used below correlate 0.85 with the day before. The correlation of a series with its own earlier values is called <b>autocorrelation</b>. It is what makes forecasting possible, and it is what breaks random splits.</p>
+
+<h3>Baselines first</h3>
+<p class="plain">Three forecasts need no model at all. “Like the last value.” “Like the same weekday last week”, or “like the same month last year”. “Like the average of the last few values.” Whatever method you build must first be compared with these.</p>
+
+<div class="fx">
+ <h4>Three forecasts without a model</h4>
+ <div class="eq">\text{naive:}\quad \T{f}{\hat y_{t+h}} = \T{last}{y_t}</div>
+ <div class="eq">\text{seasonal naive:}\quad \T{f}{\hat y_{t+h}} = \T{seas}{y_{t+h-m}}</div>
+ <div class="eq">\text{moving average:}\quad \T{f}{\hat y_{t+h}} = \T{avg}{\frac{1}{k} \sum_{j=0}^{k-1} y_{t-j}}</div>
+ <p class="say"><b>Read them as:</b> “the forecast for h steps ahead is the last known value”; “… is the value one season before the target day”; “… is the average of the last k known values”.</p>
+ <dl>
+  <dt data-t="f">\hat y_{t+h}</dt><dd><b>The forecast for the time \(t + h\),</b> made at time \(t\). The hat marks a predicted value. \(t\) is the day the forecast is made, the forecast origin, and \(h\) is the horizon: how many steps ahead.</dd>
+  <dt data-t="last">y_t</dt><dd><b>The last known value.</b></dd>
+  <dt data-t="seas">y_{t+h-m}</dt><dd><b>The value one season before the target day.</b> \(m\) is the length of the season: 7 for a weekly pattern in daily data, 12 for a yearly pattern in monthly data.</dd>
+  <dt data-t="avg">\frac{1}{k} \sum_{j=0}^{k-1} y_{t-j}</dt><dd><b>The average of the last \(k\) values:</b> today, yesterday, and so on back to \(k - 1\) days ago. The counter \(j\) says how many days back.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> The rentals of the last seven days, Monday to Sunday: 4,000, 4,200, 3,900, 4,500, 5,100, 6,000 and 5,300. The forecast for tomorrow, a Monday: naive 5,300; seasonal naive, last Monday, 4,000; seven-day average \(33{,}000 / 7 = 4{,}714\). The numbers are made up.</p></div>
+</div>
+
+<figure data-fig="air"><figcaption><b>Two years ahead, fitted on 1949 to 1958.</b> The seasonal naive forecast repeats 1958 and misses the growth: a mean absolute percentage error (MAPE) of 15.5%. Holt-Winters exponential smoothing models level, trend and season and reaches 6.4%. Gradient boosting on a time index and the month ends at 14.8%, level with the naive forecast.</figcaption></figure>
+<p>The third line shows a limit of tree models. A tree predicts by averaging training targets, so it cannot output a value above anything it has seen. Beyond the training period it repeats the last year. The fix is to change the target: forecast a difference or a ratio to a recent level, which stays in a familiar range while the level itself grows. The bike example below does that.</p>
+<p>For a single, regular series, the classical statistical models remain the benchmark: exponential smoothing (ETS), which averages the past with weights that fade for older values, and ARIMA, which predicts from recent values and recent errors. Both are available in statsmodels and, with automatic model selection, in statsforecast. Machine learning with lag features pays off when there are many related series or informative outside information.</p>
+
+<h3>Validation that respects time</h3>
+<p class="plain">Test a forecasting method by replaying the past. Choose a day, train on everything before it, forecast the following weeks, and compare with what really happened. Move the day forward and repeat. The average miss over all these replays is an honest estimate of how the method will do from today on.</p>
+<p>A random split lets the model train on Wednesday and be tested on Tuesday. The honest procedure repeats what will happen in real use: stand at a forecast <b>origin</b>, train on everything before it, forecast the next \(H\) steps, compare with what happened, and move the origin forward.</p>
+<figure class="fig dia">
+<svg viewBox="0 0 900 226" role="img" aria-label="Rolling-origin backtest: five folds, each trained on all data before its origin and tested on the following horizon">
+ <g class="m"><text x="8" y="43">fold 1</text><text x="8" y="77">fold 2</text><text x="8" y="111">fold 3</text><text x="8" y="145">fold 4</text><text x="8" y="179">fold 5</text></g>
+ <g fill="var(--c1)" opacity="0.28"><rect x="70" y="28" width="330" height="22" rx="3"/><rect x="70" y="62" width="420" height="22" rx="3"/><rect x="70" y="96" width="510" height="22" rx="3"/><rect x="70" y="130" width="600" height="22" rx="3"/><rect x="70" y="164" width="690" height="22" rx="3"/></g>
+ <g fill="var(--c2)"><rect x="402" y="28" width="88" height="22" rx="3"/><rect x="492" y="62" width="88" height="22" rx="3"/><rect x="582" y="96" width="88" height="22" rx="3"/><rect x="672" y="130" width="88" height="22" rx="3"/><rect x="762" y="164" width="88" height="22" rx="3"/></g>
+ <g fill="none" stroke="var(--rule)" stroke-width="1.2" stroke-dasharray="4 4"><rect x="492" y="28" width="358" height="22" rx="3"/><rect x="582" y="62" width="268" height="22" rx="3"/><rect x="672" y="96" width="178" height="22" rx="3"/><rect x="762" y="130" width="88" height="22" rx="3"/></g>
+ <path d="M70 206h780" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M850 206l-9-5v10z" fill="currentColor"/>
+ <g class="m"><text x="70" y="222">time</text><text x="235" y="18" text-anchor="middle">train on everything before the origin</text><text x="446" y="18" text-anchor="middle">forecast H steps</text><text x="672" y="18" text-anchor="middle">not yet known</text></g>
+</svg>
+<figcaption><b>Rolling-origin backtest with an expanding window.</b> Each fold trains on the past (blue) and is scored on the next H steps (orange). A sliding window would drop the oldest data instead of keeping everything. If the features need a few days to become available, leave a gap between training and test. scikit-learn's <code>TimeSeriesSplit</code> produces these folds.</figcaption>
+</figure>
+
+<h3>From a series to a table</h3>
+<p class="plain">The models of the earlier units want a table: one row per example, columns with features, one column with the answer. A series becomes such a table by writing one row per forecast: what was known on the day it was made, and what happened on the day it was for. The known things are mostly earlier values of the series itself.</p>
+<p>A supervised model needs rows of features and a target. For forecasting, each row describes one forecast: the day it is made, the day it is for, and what was known on the day it was made. Earlier values of the series used as features are called lags.</p>
+<table class="t">
+ <tr><th>Kind of feature</th><th>Examples</th><th>Known on the forecast day?</th></tr>
+ <tr><td>Lags and rolling statistics of the target</td><td>Last value, mean of the last 7 days, value on the same weekday</td><td>Yes, if the lag is at least as long as the delay of the data.</td></tr>
+ <tr><td>Calendar of the target day</td><td>Weekday, month, holiday, working day</td><td>Yes, years ahead.</td></tr>
+ <tr><td>Planned drivers</td><td>Prices, promotions, opening hours, campaigns</td><td>Yes, as far as the plan reaches.</td></tr>
+ <tr><td>External drivers</td><td>Weather, competitor actions, the economy</td><td>No. They have to be forecast themselves, and their error carries over.</td></tr>
+</table>
+<p>The lab uses two years of daily bike rentals in Washington DC. Units 4 and 12 treated these data as a table and explained rentals by the temperature of the same day. A forecast must be made before the day arrives. One model forecasts all horizons from 1 to 28 days: each row carries the horizon \(h\) as a feature, the lags are measured on the forecast day, and the target is a ratio.</p>
+
+<div class="fx">
+ <h4>What the model is asked to predict: a ratio to the recent level</h4>
+ <div class="eq">\T{r}{\text{ratio}_{t,h}} = \frac{\T{y}{y_{t+h}}}{\T{lev}{\bar y_{t}^{(7)}}}</div>
+ <div class="eq">\T{f}{\hat y_{t+h}} = \T{rh}{\widehat{\text{ratio}}_{t,h}} \cdot\nobreak \T{lev}{\bar y_{t}^{(7)}}</div>
+ <p class="say"><b>Read them as:</b> “the target is the value h days ahead divided by the average of the seven days up to the forecast day” and “the forecast is the predicted ratio times that average”.</p>
+ <dl>
+  <dt data-t="y">y_{t+h}</dt><dd><b>The rentals \(h\) days after the forecast day \(t\).</b> Known for past rows, which makes training possible.</dd>
+  <dt data-t="lev">\bar y_{t}^{(7)}</dt><dd><b>The level:</b> the average rentals of the seven days ending on day \(t\). The raised 7 in brackets is a label for the window and has nothing to do with a power.</dd>
+  <dt data-t="r">\text{ratio}_{t,h}</dt><dd><b>The target of the model.</b> It stays near 1 whether the system rents 1,000 or 8,000 bikes a day, so a tree model can learn it in a quiet year and apply it in a busy one.</dd>
+  <dt data-t="rh">\widehat{\text{ratio}}_{t,h}</dt><dd><b>The ratio the model predicts</b> for a new forecast day.</dd>
+  <dt data-t="f">\hat y_{t+h}</dt><dd><b>The forecast in rentals.</b></dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> One row of the code below: on 8 May 2011 the seven-day level was 4,225 rentals, and the rentals eight days later were 0.94 times that, about 3,970. The model is trained to output 0.94 for this row. If it predicts a ratio of 1.10 for some other day with the same level, the forecast is \(1.10 \cdot 4225 = 4{,}648\) rentals.</p></div>
+</div>
+
+<section class="lab" data-lab="backtest" data-wide>
+ <h4>Forty-nine forecasts, one year of testing</h4>
+ <p class="sub">On 49 Sundays of 2012 each model forecasts the next 28 days, using only data up to that Sunday. The upper chart shows one such forecast against what happened. The lower chart shows the error of all 49. Data: Capital Bikeshare, Washington DC, daily rentals 2011 to 2012; forecasts computed with scikit-learn.</p>
+ <p class="try"><b>Try</b> the 7-day mean and move the forecast day through the year: a flat line is often right. Then boosting: it adds a weekly shape and little else. Then boosting with weather, and watch single days. Finally choose a Sunday in October with any model: the window contains 29 October 2012, when Hurricane Sandy closed the system.</p>
+</section>
+
+<figure data-fig="horizon"><figcaption><b>Mean absolute error by horizon, averaged over the 49 forecast days.</b> All forecasts get worse with distance. The ripple is the week: every forecast is made on a Sunday, and the shaded horizons are weekend days, which depend most on the weather. Boosting on lags and the calendar ends level with the 7-day mean: 1,004 against 1,005 rentals per day over all horizons. With the actual weather of the target day the error falls to 717.</figcaption></figure>
+<p>The verdict of the backtest is sobering and typical. With one year of history and no information about what drives demand, the learned model cannot beat a moving average. What moves rentals from day to day is the weather, and a model that knows it is 29% better. That model is an upper bound: in real use the weather comes from a forecast, good for a few days and no better than the long-term average after ten. A forecast is only as good as the forecast of its drivers.</p>
+<div class="note"><b>State of the field, December 2026.</b> Pretrained forecasting models are a new kind of candidate. They are trained once on very large collections of series and forecast a new series without any fitting, in the way a language model continues a text. On public benchmarks such as <a href="https://arxiv.org/abs/2410.10393">GIFT-Eval</a> and <a href="https://arxiv.org/abs/2509.26468">fev-bench</a>, models such as <a href="https://arxiv.org/abs/2510.15821">Chronos-2</a> and TimesFM score ahead of classical statistical methods, and the leading models are close to each other. The benchmarks also echo the lesson of this unit: on tasks where covariates matter, models that ignore them lose accuracy. Treat a pretrained model as one more candidate in the same backtest, next to the baselines.</div>
+
+<h3>What a shuffled split would have claimed</h3>
+<p class="plain">If the rows are shuffled before testing, the model is tested on days whose neighbours it has seen in training. Because neighbouring days resemble each other, the test becomes too easy, and the reported error is too low. The better the model is at using its neighbours, the bigger the illusion.</p>
+<figure data-fig="shuffle"><figcaption><b>The same forecasts scored two ways.</b> Shuffled 5-fold cross-validation mixes past and future rows. For the model without weather it is only slightly optimistic, because that model has learned little beyond the level. For the model with weather it claims 582 where the backtest measures 717: an error estimate that is 19% too low.</figcaption></figure>
+<p>The optimism of a shuffled split grows with what the model can learn from neighbouring days. Lag rows overlap: the same day appears as a target in up to 28 rows and as a lag in many more. A random split puts some of them into training and others into the test fold.</p>
+
+<h3>Measuring forecast error</h3>
+<p class="plain">The error measures of unit 3 apply here as well. Forecasting adds three questions of its own. Is the forecast better than the rule of thumb? Does it lean to one side? And when it gives a range, does the range hold what it promises?</p>
+
+<div class="fx">
+ <h4>MASE: the error compared with the rule of thumb</h4>
+ <div class="eq">\T{mase}{\mathrm{MASE}} = \frac{\T{mae}{\mathrm{MAE}}}{\T{naive}{\dfrac{1}{n - m} \sum_{t=m+1}^{n} \bigl| y_t - y_{t-m} \bigr|}}</div>
+ <p class="say"><b>Read it as:</b> “the mean absolute error of the forecast, divided by the mean absolute error that the seasonal naive forecast made, one season ahead, on the training data”.</p>
+ <dl>
+  <dt data-t="mae">\mathrm{MAE}</dt><dd><b>The mean absolute error of the forecast being judged</b> (unit 3), on the test period.</dd>
+  <dt data-t="naive">\frac{1}{n - m} \sum_{t=m+1}^{n} | y_t - y_{t-m} |</dt><dd><b>The yardstick.</b> For every training value from the second season on, take its distance from the value one season earlier, and average. \(n\) is the number of training values, \(m\) the length of the season, and \(n - m\) the number of such pairs.</dd>
+  <dt data-t="mase">\mathrm{MASE}</dt><dd><b>The mean absolute scaled error.</b> Below 1: better than the rule of thumb was on the training data. It has no unit, so it can be compared between series of very different size.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> On the ten training years of the airline series the seasonal naive forecast is off by 28.6 thousand passengers on average. Holt-Winters is off by 29.0 on the two test years: \(\mathrm{MASE} = 29.0 / 28.6 = 1.01\). Forecasting up to two years ahead, it is as accurate as the rule of thumb was one year ahead. The seasonal naive forecast itself, used two years ahead, has an MAE of 71.2 and a MASE of 2.49.</p></div>
+</div>
+
+<div class="fx">
+ <h4>Bias and coverage</h4>
+ <div class="eq">\T{bias}{\text{bias}} = \T{avg}{\frac{1}{n} \sum_{i=1}^{n}} \bigl( \T{f}{\hat y_i} -\nobreak \T{y}{y_i} \bigr)</div>
+ <div class="eq">\T{cov}{\text{coverage}} = \frac{\T{in}{\begin{gathered}\text{number of actual values}\\[-3pt] \text{inside their interval}\end{gathered}}}{\T{n}{n}}</div>
+ <p class="say"><b>Read them as:</b> “the average of forecast minus actual, with the sign kept” and “the share of actual values that fell inside the forecast range”.</p>
+ <dl>
+  <dt data-t="f">\hat y_i</dt><dd><b>The forecast</b> number \(i\).</dd>
+  <dt data-t="y">y_i</dt><dd><b>What actually happened.</b></dd>
+  <dt data-t="avg">\frac{1}{n} \sum_{i=1}^{n}</dt><dd><b>The average over all \(n\) forecasts.</b> No absolute value here: misses in opposite directions cancel on purpose.</dd>
+  <dt data-t="bias" data-text>bias</dt><dd><b>The lean of the forecast.</b> Positive: too high on average. Negative: too low. Read it next to the MAE, because a forecast can have no bias and still be badly off every time.</dd>
+  <dt data-t="in" data-text>inside their interval</dt><dd><b>An interval is a range</b> that the forecast gives in place of a single number, for example “between 3,000 and 5,500 with 80% probability”.</dd>
+  <dt data-t="n">n</dt><dd><b>The number of forecasts.</b></dd>
+  <dt data-t="cov" data-text>coverage</dt><dd><b>How often the range was right.</b> An 80% interval should contain 80% of the actual values. Check it by horizon: far ahead, intervals are usually too narrow.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> Forecasts of 100, 120 and 90 against actual values of 110, 100 and 100. The differences are −10, +20 and −10: the bias is 0, while the MAE is \(40/3 = 13.3\). If 8 of 10 actual values lie inside their 80% intervals, the coverage is 0.8, as promised. In the backtest above the bias of the 7-day mean is −101 rentals per day and that of the model with weather +126.</p></div>
+</div>
+
+<table class="t">
+ <tr><th>Measure</th><th>Definition</th><th>Reads as</th><th>Watch out for</th></tr>
+ <tr><td>MAE</td><td>mean of |actual − forecast|</td><td>Typical miss in the units of the series.</td><td>Cannot be compared across series of different size.</td></tr>
+ <tr><td>RMSE</td><td>root of the mean squared error</td><td>Like MAE, with large misses weighted more.</td><td>One extreme day dominates.</td></tr>
+ <tr><td>MAPE</td><td>mean of |error| / actual</td><td>Relative miss, easy to communicate.</td><td>Explodes when the actual is near zero; rewards forecasting too low.</td></tr>
+ <tr><td>MASE</td><td>MAE divided by the in-sample MAE of the (seasonal) naive forecast</td><td>Below 1: better than the naive method was on the training data. Comparable across series.</td><td>The scale is a one-step error, so long horizons often exceed 1.</td></tr>
+ <tr><td>Bias</td><td>mean of (forecast − actual)</td><td>Systematic over- or under-forecasting.</td><td>Positive and negative errors cancel: read it next to the MAE.</td></tr>
+ <tr><td>Coverage</td><td>share of actual values inside the prediction interval</td><td>An 80% interval should contain 80% of them.</td><td>Check it by horizon; intervals are usually too narrow far ahead.</td></tr>
+</table>
+<p>The storm day shows why the choice matters. Four of the 1,372 forecasts in the backtest are for 29 October 2012, a day with 22 rentals. They raise the MAPE of the 7-day mean from 24% to 114%. The MAE moves from 988 to 1,005. A forecast of several thousand against an actual value of 22 is a miss of tens of thousands of per cent, and four such numbers outweigh the other 1,368.</p>
+<p>A single-number forecast hides how wrong it can be. The band in the lab is the simplest honest interval: for each horizon, the range that contained 80% of the relative errors of the other backtest forecasts. Models can also forecast a chosen percentile directly, for example with <code>loss="quantile"</code> in gradient boosting. Such forecasts are trained and scored with a lopsided loss.</p>
+
+<div class="fx">
+ <h4>The pinball loss: a loss that aims at a percentile</h4>
+ <div class="eq">\T{L}{L_q(y, \hat y)} = \begin{cases} \T{under}{q \cdot\nobreak (y - \hat y)} &amp; \text{if } y \ge \hat y \\ \T{over}{(1 - q) \cdot\nobreak (\hat y - y)} &amp; \text{if } y \lt \hat y \end{cases}</div>
+ <p class="say"><b>Read it as:</b> “if the actual value is above the forecast, the miss is charged at the rate q; if it is below, at the rate one minus q”.</p>
+ <dl>
+  <dt data-t="L">L_q(y, \hat y)</dt><dd><b>The loss for one forecast \(\hat y\) and one actual value \(y\).</b> The curly bracket lists two cases; use the line whose condition holds.</dd>
+  <dt>q</dt><dd><b>The level of the percentile,</b> between 0 and 1. 0.9 aims at the value that is exceeded on only one day in ten.</dd>
+  <dt data-t="under">q \cdot (y - \hat y)</dt><dd><b>The charge when the forecast was too low.</b></dd>
+  <dt data-t="over">(1 - q) \cdot (\hat y - y)</dt><dd><b>The charge when the forecast was too high.</b> For \(q = 0.5\) both rates are equal, and the loss is half the absolute error: the forecast aims at the median.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> \(q = 0.9\) and an actual value of 100. A forecast of 80 is 20 too low and costs \(0.9 \cdot 20 = 18\). A forecast of 120 is 20 too high and costs \(0.1 \cdot 20 = 2\). Being too low is nine times as expensive, so a model trained with this loss places its forecast high: at the level that is exceeded about one time in ten.</p></div>
+</div>
+
+<div data-code="setup"></div>
+<div data-code="airline"></div>
+<div data-code="frame"></div>
+<div data-code="backtest"></div>
+<div data-code="shuffle"></div>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>Demand and sales forecasts.</b> Start with the seasonal naive forecast and a moving average per product. With hundreds of related series, train one model across all of them on lag, calendar and price or promotion features, and compare it in a rolling-origin backtest at the horizon the business plans on.</li>
+  <li><b>Launches, tenders and stock-ups.</b> Known future events are features, not noise. Mark them in the history and in the forecast period, or the model will average them away and miss the next one.</li>
+  <li><b>Capacity and staffing.</b> Decisions usually depend on a high quantile, not on the mean. Forecast the 80% or 90% quantile and check its coverage in the backtest.</li>
+  <li><b>Monitoring.</b> An actual value outside the prediction interval is a cheap and effective alert for a data problem or a real change in the market.</li>
+  <li><b>Planning rounds.</b> Report forecast accuracy by horizon. A model that is good one month ahead and useless six months ahead needs a different conversation than its average error suggests.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://otexts.com/fpp3/">Hyndman and Athanasopoulos, <i>Forecasting: Principles and Practice</i>, 3rd edition</a>: the open standard text; chapters 5 (baselines, accuracy, cross-validation), 8 (exponential smoothing) and 9 (ARIMA).</li>
+ <li><a href="https://doi.org/10.1016/j.ijforecast.2006.03.001">Hyndman and Koehler (2006), <i>Another look at measures of forecast accuracy</i></a>: the paper that introduced MASE.</li>
+ <li><a href="https://scikit-learn.org/stable/auto_examples/applications/plot_cyclical_feature_engineering.html">scikit-learn example, <i>Time-related feature engineering</i></a>: calendar features and time-aware cross-validation on bike-sharing demand.</li>
+ <li><a href="https://doi.org/10.1016/j.ijforecast.2021.11.013">Makridakis, Spiliotis and Assimakopoulos (2022), <i>M5 accuracy competition: results, findings and conclusions</i></a>: what won on 42,840 retail series, and how strong the simple benchmarks were.</li>
+ <li><a href="https://arxiv.org/abs/2510.15821">Ansari and others (2025), <i>Chronos-2: from univariate to universal forecasting</i></a>, and <a href="https://arxiv.org/abs/2509.26468">Shchur and others (2025), <i>fev-bench: a realistic benchmark for time series forecasting</i></a>.</li>
+</ul>

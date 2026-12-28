@@ -1,0 +1,152 @@
+<p class="lede">One case, from the business question to the plan for watching the model after launch. A telephone company wants to keep customers who are about to leave, with an offer that costs money. Every step of the course appears once, in the order in which a real project meets it, and each step makes one decision.</p>
+<ul class="goals">
+ <li>Turn a business question into a prediction task with a measure of success in money</li>
+ <li>Choose a model by honest validation and check that its probabilities can be used</li>
+ <li>Rank customers by expected value under a budget, and state how sure the result is</li>
+ <li>Check the list by segment, name the limits of the model, and plan its monitoring</li>
+</ul>
+
+<section class="start">
+ <h3>The idea in everyday terms</h3>
+ <p>A gym loses members every month. The owner could phone every member with a discount, but that costs too much and annoys the loyal ones. Phoning the members who seem most likely to leave sounds sensible. Yet some of them have already moved to another town and cannot be kept. Some would have stayed anyway, and receive a discount for nothing. And a few loyal members might only start thinking about cancelling because somebody phoned them. A good campaign needs to know who is likely to leave, what each member is worth, what a call costs, and how many calls the staff can make.</p>
+ <p>This unit runs such a campaign for 7,043 customers of a telephone company, a public sample data set published by IBM. Of these customers, 26.5% left within the month. The value of a kept customer, the cost of an offer and the share of leavers that an offer keeps are assumptions of this case, stated at the start and varied in the lab.</p>
+ <div class="kw" data-terms="churn|baseline|expected value|calibration|bootstrap|uplift|model card"></div>
+</section>
+
+<h3>The question behind the question</h3>
+<p class="plain">“Build a churn model” is not yet a task. The task is a decision: who gets an offer this month. Before any model is fitted, write down what is decided, when, with which data, what a good decision is worth, and what limits apply. These answers decide the target, the metric and the threshold later on.</p>
+<table class="t">
+ <tr><th>Question</th><th>Answer in this case</th><th>Where the course treats it</th></tr>
+ <tr><td>What is decided?</td><td>Which customers receive a retention offer this month</td><td>Unit 1</td></tr>
+ <tr><td>What is predicted?</td><td>The probability that a customer leaves within the month (churn)</td><td>Unit 5</td></tr>
+ <tr><td>Which data are known at decision time?</td><td>Contract, services, charges, tenure: nothing recorded after the decision</td><td>Unit 2</td></tr>
+ <tr><td>What is a kept customer worth?</td><td>Assumed: 12 months of the current monthly charge</td><td>Unit 14</td></tr>
+ <tr><td>What does an offer cost, and what does it achieve?</td><td>Assumed: 50 per offer; it keeps 30% of the customers who would otherwise leave</td><td>Unit 14</td></tr>
+ <tr><td>Limits</td><td>A budget of offers; fair treatment of customer groups; a plan for when the model ages</td><td>Units 21, 22</td></tr>
+ <tr><td>Measure of success</td><td>Profit of the campaign, not accuracy or AUC</td><td>Units 5, 14</td></tr>
+</table>
+
+<h3>A baseline and two models</h3>
+<p class="plain">First comes a model that knows nothing, as a floor. Then a simple model and a more powerful one, all judged on the same folds of the training data. The test customers stay locked away until the very end. If the simple model is as good as the powerful one, it wins: it is easier to explain, to check and to keep running.</p>
+<p>A quarter of the customers, 1,761, form the test set and are not touched until the decision is evaluated. The other 5,282 are used for five-fold cross-validation (unit 6):</p>
+<table class="t">
+ <tr><th>Model</th><th>Average precision</th><th>ROC AUC</th><th>Brier score</th></tr>
+ <tr><td>Always the base rate (unit 1)</td><td>0.265</td><td>0.500</td><td>0.195</td></tr>
+ <tr><td>Logistic regression, one-hot encoded (unit 5)</td><td>0.653</td><td>0.844</td><td>0.135</td></tr>
+ <tr><td>Gradient boosting, default settings (unit 12)</td><td>0.634</td><td>0.831</td><td>0.143</td></tr>
+ <tr><td>Gradient boosting, smaller trees and steps (unit 13)</td><td>0.663</td><td>0.844</td><td>0.135</td></tr>
+</table>
+<p>The tuned boosting model and the logistic regression are equal within the noise of five folds (unit 13 shows how to test such a difference). The logistic regression is chosen. On the test customers it reaches an average precision of 0.638, and its mean predicted probability, 0.265, equals the actual share of leavers, 0.265. This matters for the next step: the decision multiplies probabilities by money, so the probabilities must be calibrated (unit 14).</p>
+
+<h3>From probabilities to a contact list</h3>
+<p class="plain">A customer is worth an offer when the expected gain is larger than the cost. The expected gain is the chance that the customer would leave, times the chance that the offer keeps them, times what they are worth. So a customer with a moderate risk and a large bill can be a better target than a customer with a high risk and a small one.</p>
+
+<div class="fx">
+ <h4>The expected value of an offer</h4>
+ <div class="eq">\T{ev}{\mathrm{EV}_i} = \T{p}{p_i} \cdot\nobreak \T{s}{s} \cdot\nobreak \T{v}{V_i} - \T{c}{c}</div>
+ <p class="say"><b>Read it as:</b> “the expected value of an offer to customer i is the probability that the customer leaves, times the share of leavers that the offer keeps, times the customer's value, minus the cost of the offer”.</p>
+ <dl>
+  <dt data-t="p">p_i</dt><dd><b>The predicted probability that customer \(i\) leaves,</b> from the calibrated model.</dd>
+  <dt data-t="s">s</dt><dd><b>The success rate of the offer:</b> the share of would-be leavers that it keeps. Assumed 30% here; in practice it must be measured (see below).</dd>
+  <dt data-t="v">V_i</dt><dd><b>The value of keeping customer \(i\):</b> here 12 times the monthly charge.</dd>
+  <dt data-t="c">c</dt><dd><b>The cost of one offer,</b> paid whether or not the customer would have left.</dd>
+  <dt data-t="ev">\mathrm{EV}_i</dt><dd><b>The expected value.</b> Make the offer when it is positive, that is when \(p_i \gt c / (s \cdot V_i)\): the threshold differs from customer to customer.</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers.</b> A customer with a 60% risk and a monthly charge of 80: \(V = 12 \cdot 80 = 960\), and \(\mathrm{EV} = 0.6 \cdot 0.3 \cdot 960 - 50 = 172.8 - 50 = 122.8\). For this customer an offer pays from a risk of \(50 / (0.3 \cdot 960) = 0.17\). For a customer paying 20 a month the threshold is \(50 / (0.3 \cdot 240) = 0.69\).</p></div>
+</div>
+
+<div class="fx">
+ <h4>The profit of a contact list, measured on the test customers</h4>
+ <div class="eq">\T{pi}{\Pi} = \T{sum}{\sum_{i \in \text{list}}} \T{y}{y_i} \cdot\nobreak s \cdot\nobreak V_i - \T{c}{c} \cdot\nobreak \T{k}{k}</div>
+ <p class="say"><b>Read it as:</b> “the profit is the value kept among the customers on the list who really would have left, minus the cost of all offers on the list”.</p>
+ <dl>
+  <dt data-t="sum">\sum_{i \in \text{list}}</dt><dd><b>Add up over the customers on the list.</b></dd>
+  <dt data-t="y">y_i</dt><dd><b>1 if customer \(i\) actually left, otherwise 0.</b> Known for the test customers, so the list can be scored as if the campaign had run.</dd>
+  <dt data-t="k">k</dt><dd><b>The number of offers</b> on the list.</dd>
+  <dt data-t="c">c \cdot k</dt><dd><b>The cost of all offers,</b> also those to customers who would have stayed.</dd>
+  <dt data-t="pi">\Pi</dt><dd><b>The profit of the campaign,</b> under the stated assumptions about \(s\) and \(V\).</dd>
+ </dl>
+ <div class="ex"><p><b>With numbers,</b> made up and kept small. A list of three customers: two leave, worth 960 and 600; one stays. \(\Pi = 0.3 \cdot 960 + 0.3 \cdot 600 - 3 \cdot 50 = 288 + 180 - 150 = 318\).</p></div>
+</div>
+
+<section class="lab" data-lab="offer">
+ <h4>Who gets the offer</h4>
+ <p class="sub">The profit of the campaign on the 1,761 test customers, for every possible number of offers, when the customers are ranked by expected value, by churn probability alone, or at random. The marked point is the list that the settings and the budget allow. Data: IBM telco customer churn sample; probabilities from the logistic regression of this unit.</p>
+ <p class="try"><b>Try</b> the default settings: 809 customers have a positive expected value, and offering to exactly them earns most. Set a budget of 300 offers: ranking by expected value earns about 5,000 more than ranking by risk alone. Halve the success rate to 15% and watch the best list shrink. Raise the cost of an offer to 100 and see how few customers are still worth it.</p>
+</section>
+
+<p>With the stated assumptions, 809 of the 1,761 test customers have a positive expected value. Offering to exactly them earns 72,181 on the test customers. Ranking the same number of customers by risk alone earns 69,675; with a budget of 300 offers the gap is 47,431 against 42,213. The simple rule “offer to every month-to-month customer” makes 945 offers and earns 59,935. Offers to 809 random customers would earn 16,145.</p>
+
+<h3>How sure is the profit?</h3>
+<p class="plain">The profit was measured on 1,761 customers. Another set of customers would give another number. The bootstrap of unit 6 shows how much: draw new sets of customers from the test set, with replacement, many times, and see how the profit varies. A second, larger uncertainty is not in the data at all: the assumed success rate of the offer.</p>
+<p>Two thousand bootstrap samples give a 95% interval of 62,948 to 81,691 for the profit of the 809-offer list. This interval only covers the variation between customers. The assumptions about value and success rate are a separate uncertainty, and usually the larger one. Show the decision under a few plausible values of them, as the lab does, and report the profit as a range.</p>
+
+<h3>Check the list before it goes out</h3>
+<p class="plain">A list that is good on average can still treat some groups oddly. Before the offers go out, look at the list group by group: is the model's risk right in each group, who gets offers, and which leavers are missed? Some differences are intended, others are a reason to stop and talk.</p>
+<section class="lab" data-lab="segments">
+ <h4>The list, group by group</h4>
+ <p class="sub">The 809-offer list of the default settings, split by a customer attribute. Bars: the share of each group's leavers who get an offer. Ticks: the share of the group that gets an offer at all. The table also compares predicted and actual leaving. Data: IBM telco customer churn sample.</p>
+ <p class="try"><b>Try</b> the contract type: almost every month-to-month leaver gets an offer, and almost no leaver on a two-year contract. Then senior citizens: their predicted risk matches their actual risk, and three quarters of them get an offer.</p>
+</section>
+<p>The model is calibrated within the groups: for senior citizens it predicts 42.3% and 40.1% leave; for the others 23.6% and 24.1%. Because seniors leave more often, 76% of them receive an offer, against 41% of the others, and 94% of the senior leavers are reached against 81%. Since the offer is a benefit, this is a fairness question of the kind in unit 22: equal error rates would require different thresholds by age. Whether that is wanted, and allowed, is a business and legal decision. The data scientist's task is to put these numbers in front of the people who make it.</p>
+
+<h3>What drives the scores</h3>
+<p class="plain">Before anyone trusts a list, they ask why a customer is on it. Permutation importance, from unit 15, answers for the model as a whole: shuffle one column and see how much worse the ranking gets.</p>
+<p>Shuffling the tenure, the number of months as a customer, lowers the average precision by 0.260. Contract type follows with 0.050, total charges with 0.042, the type of internet service with 0.027 and technical support with 0.016. Tenure and total charges are strongly related, since the total grows with every month, so their separate importances should be read together, as a group (unit 15). The picture is plausible: new customers on monthly contracts leave most. A driver that made no sense to the retention team would be a reason to look for leakage (unit 2) before launch.</p>
+
+<h3>Who can be kept? The limit of a churn model</h3>
+<p class="plain">The model says who is likely to leave. The campaign needs to know who will stay because of the offer. These are different questions. Some customers leave whatever happens, some stay whatever happens, and only some can be persuaded. The share of 30% used above is a guess, and it is surely not the same for everyone.</p>
+<p>Marketing distinguishes four kinds of customers: those who stay only if they get the offer (persuadable), those who stay anyway (sure things), those who leave anyway (lost causes), and those whom the contact itself drives away (sleeping dogs). A churn model ranks by risk; it cannot tell a lost cause from a persuadable customer. In field experiments, Ascarza (2018) found that targeting customers by their predicted response to an offer reduced churn more than targeting the customers at highest risk, and that in some cases targeting the highest-risk customers even increased churn.</p>
+<p>The remedy is an experiment. Withhold the offer from a random part of the eligible customers, compare how many leave in each part, and measure the effect of the offer, the <b>uplift</b>. With enough such data, uplift models predict the effect for each customer. The cause-and-effect reasoning behind this is the subject of the unit on causal inference in the statistics course of this project.</p>
+
+<h3>Before launch and after</h3>
+<p class="plain">A model that goes into use needs two documents: a card that says what it is and what it is not for, and a plan that says how it will be watched and when it will be replaced. Unit 21 explains both. For this campaign they fit into one table.</p>
+<table class="t">
+ <tr><th>Item</th><th>Content</th></tr>
+ <tr><td>Intended use</td><td>Monthly ranking for retention offers; not for pricing, credit or service decisions</td></tr>
+ <tr><td>Data and evaluation</td><td>5,282 customers for training; 1,761 kept for the test: average precision 0.638, mean predicted 0.265 against 0.265 actual</td></tr>
+ <tr><td>Assumptions</td><td>Value = 12 monthly charges; cost 50; success 30% (to be replaced by a measured uplift)</td></tr>
+ <tr><td>Checks by group</td><td>Calibration and reach by contract type and age group, reviewed with the business owner</td></tr>
+ <tr><td>Monitoring</td><td>PSI of the inputs and the score monthly; predicted against actual leavers when the month closes; the random hold-out group every campaign</td></tr>
+ <tr><td>Retraining</td><td>Quarterly on the last 12 months, through a champion–challenger test</td></tr>
+</table>
+
+<h3>The checklist</h3>
+<table class="t">
+ <tr><th>Step</th><th>Question to answer</th><th>Unit</th></tr>
+ <tr><td>Frame</td><td>Which decision, which data at decision time, which money is at stake?</td><td>1, 14</td></tr>
+ <tr><td>Prepare</td><td>One pipeline; no field that is known only afterwards</td><td>2</td></tr>
+ <tr><td>Baseline</td><td>What does a model that knows nothing score?</td><td>1</td></tr>
+ <tr><td>Validate</td><td>Folds that match the use; an interval for every score</td><td>6</td></tr>
+ <tr><td>Model and tune</td><td>Simple first; tune only what the budget allows; is the winner really better?</td><td>3 to 13</td></tr>
+ <tr><td>Calibrate and decide</td><td>Can the probabilities be multiplied by money? Threshold from costs and budget</td><td>14</td></tr>
+ <tr><td>Explain and check</td><td>Plausible drivers; numbers by group</td><td>15, 22</td></tr>
+ <tr><td>Test once</td><td>The untouched test set, with a bootstrap interval</td><td>6</td></tr>
+ <tr><td>Launch and watch</td><td>Model card, monitoring plan, retraining rule, a random control group</td><td>21</td></tr>
+</table>
+
+<div data-code="setup"></div>
+<div data-code="models"></div>
+<div data-code="decide"></div>
+<div data-code="interval"></div>
+<div data-code="segments"></div>
+<div data-code="drivers"></div>
+
+<section class="apply">
+ <h3>Apply it</h3>
+ <ul>
+  <li><b>Patient support programmes.</b> The same structure fits outreach to patients at risk of stopping a therapy: the risk of discontinuation, the value of a continued therapy, the cost of a nurse call, and a success rate that must be measured with a control group.</li>
+  <li><b>Visits to health care professionals.</b> Rank practices by expected value of a visit, under the capacity of the field force, and check the list by region and specialty before it goes out.</li>
+  <li><b>Any “who gets it” list.</b> Write the expected-value formula first, with its assumptions, before choosing a model. It decides which metric matters and how the threshold is set.</li>
+ </ul>
+</section>
+
+<div data-quiz></div>
+
+<h3>Further reading</h3>
+<ul class="read">
+ <li><a href="https://doi.org/10.1016/j.ejor.2011.09.031">Verbeke, Dejaeger, Martens, Hur and Baesens (2012), <i>New insights into churn prediction in the telecommunication sector: a profit driven data mining approach</i></a>, European Journal of Operational Research.</li>
+ <li><a href="https://doi.org/10.1509/jmr.16.0163">Ascarza (2018), <i>Retention futility: targeting high-risk customers might be ineffective</i></a>, Journal of Marketing Research.</li>
+ <li><a href="https://proceedings.mlr.press/v67/gutierrez17a.html">Gutierrez and Gérardy (2017), <i>Causal inference and uplift modelling: a review of the literature</i></a>.</li>
+ <li>Provost and Fawcett (2013), <i>Data Science for Business</i>, O'Reilly: the expected-value framework for turning models into decisions.</li>
+</ul>
